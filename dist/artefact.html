@@ -59,7 +59,12 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 input.hour::-webkit-slider-runnable-track{background:linear-gradient(90deg,#c99a8e,#e9e2d4 40%,#d39a58 68%,#b0603a 82%,#3c4c78)}
 input.hour::-moz-range-track{background:linear-gradient(90deg,#c99a8e,#e9e2d4 40%,#d39a58 68%,#b0603a 82%,#3c4c78)}
 .ticks{display:flex;justify-content:space-between;font:italic 12px var(--serif);color:var(--soft);margin-top:-5px}
-.absrow{display:flex;justify-content:center;flex:none;margin-top:auto}
+.absrow{display:flex;justify-content:center;align-items:center;gap:22px;flex:none;margin-top:auto}
+.tenir{font:italic 19px var(--serif);height:38px;padding:0 4px;color:#e3a974;border-bottom:1px solid rgba(227,169,116,.6);position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tenir i{position:absolute;left:0;bottom:-1px;height:1px;width:0;background:#ffdcb0;box-shadow:0 0 6px rgba(255,180,110,.8)}
+#momline{position:absolute;left:0;bottom:0;height:2px;width:0;background:linear-gradient(90deg,#f0ad74,#ffe2bd);box-shadow:0 0 8px rgba(255,170,100,.6);pointer-events:none;opacity:0;transition:opacity .4s}
+#momline.on{opacity:1}
+.tlrow .trk .bar.mom{background:rgba(227,169,116,.24);border-color:rgba(227,169,116,.6)}.tlrow .trk .bar.mom.on{background:rgba(227,169,116,.5);border-color:#ffdcb0}
 .abs{font:italic 19px var(--serif);border-bottom:1px solid var(--ink);height:38px;padding:0 4px}
 .ph{display:flex;align-items:center;justify-content:space-between;padding:0 16px 0 18px;height:34px;flex:none}
 .ph h3{font:italic 400 21px var(--serif)}.ok{width:40px;height:34px;display:grid;place-items:center}.ok svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:1.6}
@@ -110,7 +115,7 @@ input[type=file]{display:none}
 <button class="hd" id="hDel" aria-label="Supprimer le calque"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 <button class="hd" id="hFlip" aria-label="Retourner le calque"><svg viewBox="0 0 24 24"><path d="M12 3v18M9 7L4 17h5zM15 7l5 10h-5z"/></svg></button>
 <button class="hd" id="hScale" aria-label="Agrandir et tourner"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 6h6M6 6v6M18 18h-6M18 18v-6"/></svg></button>
-<div class="ring" id="ring"></div></div>
+<div class="ring" id="ring"></div><div id="momline" aria-hidden="true"></div></div>
 <div class="hint" id="hint"></div></div></main>
 <section class="dock">
   <div class="strip" id="strip"></div>
@@ -324,6 +329,7 @@ const MATS = ['Nue', 'Béton', 'Eau'];
 const RATIOS = [['4:5', .8], ['1:1', 1], ['9:16', 9 / 16], ['3:4', .75], ['16:9', 16 / 9]];
 const SPEEDS = [.25, .5, 1, 1.5, 2];
 const IC = {
+  tenir: '<path d="M12 3v18"/><path d="M7.5 8v8M16.5 8v8" opacity=".45"/>',
   melange: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
   masque: '<rect x="3.5" y="3.5" width="17" height="17" rx="1"/><circle cx="12" cy="12" r="5"/>',
   decouper: '<path d="M7 3v14h14M3 7h14v14"/>',
@@ -358,7 +364,7 @@ const IC = {
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 
 /* ───────── état ───────── */
-const S = { ratio: '4:5', layers: [], light: { x: .34, y: .6, shape: 1, size: .62, soft: .45, int: .85, hour: .8, shade: .42, atm: 0, mat: 0, haze: .35, grain: .35 } };
+const S = { ratio: '4:5', layers: [], moments: [], light: { x: .34, y: .6, shape: 1, size: .62, soft: .45, int: .85, hour: .8, shade: .42, atm: 0, mat: 0, haze: .35, grain: .35 } };
 const media = new Map();
 S.len = 15; S.rhythm = { k: 1, every: 0 };
 const FAVK = 'atelier-ando-favoris'; let FAV = [], favMem = false; try { const v = JSON.parse(localStorage.getItem(FAVK) || '[]'); FAV = Array.isArray(v) ? v.filter(f => f && typeof f.name === 'string' && Array.isArray(f.styles) && f.light && typeof f.light === 'object') : []; } catch { favMem = true; }
@@ -419,6 +425,7 @@ function lw(L) {
   return w;
 }
 function barEnd(L, D) { if (L.t1 != null) return L.t1; const md = media.get(L.mid); if (md?.kind === 'vid' && L.loop === false) return Math.min(D, (L.t0 || 0) + mdur(md) / (L.speed || 1)); return D; }
+let absBase = null, absManual = false, momCur = null, momYield = null, momHold = null, momSel = null;
 let sel = null, nid = 1, W = 2, H = 2, fade = 0, paused = false, rec = null, panel = null, replaceId = null;
 const aspect = () => (RATIOS.find(r => r[0] === S.ratio) || RATIOS[0])[1];
 const selL = () => S.layers.find(l => l.id === sel) || null;
@@ -603,13 +610,61 @@ function rhythmStep() {
 }
 setInterval(rhythmStep, 16);
 function tickRhythm() { const m = document.getElementById('meter'); if (m) { m.style.width = Math.min(100, RY.lvl * 160) + '%'; m.style.opacity = .35 + .65 * RY.pulse; } }
-function onBeat() { const ev = S.rhythm?.every || 0; if (ev && RY.beats % ev === 0 && !DS && !G && !rec?.stopping) abstractComp(true); }
+function onBeat() { const ev = S.rhythm?.every || 0; if (ev && RY.beats % ev === 0 && !DS && !G && !rec?.stopping && !momCur && !momHold) abstractComp(true); }
 function tickTL(dt) {
   if (!TL.playing || TL.scrub) return;
   const mm = MUS && media.get(MUS.mid), d = mdur(mm);
   if (mm && !mm.el.paused && !mm.el.seeking && TL.T >= MUS.t0 && TL.T < MUS.t0 + d - .05) TL.T = MUS.t0 + mm.el.currentTime; else TL.T += dt;
   const D = tlDur(); if (TL.T >= D) { TL.T %= D; syncMedia(true); }
 }
+
+/* ───────── moments tenus ───────── */
+/* Un moment = une composition gardée de t à t + d sur la ligne de temps. Hors des moments, la composition de base (S). */
+const lookOf = () => JSON.parse(JSON.stringify({ layers: S.layers, light: S.light }));
+function activeMoment() {
+  const ms = S.moments; if (!ms || !ms.length || (absBase && absManual) || !hasTime()) { momYield = null; return null; }
+  const T = TL.T, m = ms.find(x => T >= x.t && T < x.t + x.d) || null;
+  if (!m) { momYield = null; return null; }
+  return m.id === momYield ? null : m;
+}
+function withLook(m, fn) {
+  if (!m) return fn();
+  const keep = [S.layers, S.light]; S.layers = m.look.layers; S.light = m.look.light;
+  try { return fn(); } finally { [S.layers, S.light] = keep; }
+}
+const shownMoment = () => (momCur && S.moments.find(x => x.id === momCur)) || null;
+function snapshotShown() { withLook(shownMoment(), snapshot); }
+function momSwitch(m) { snapshotShown(); momCur = m ? m.id : null; }
+const fmtS = d => String(Math.round(d * 10) / 10).replace('.', ',') + ' s';
+function wireTenir(b) {
+  b.addEventListener('pointerdown', e => {
+    if (!absBase || momHold) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {}
+    const D = tlDur(), t = clamp(TL.T, 0, Math.max(0, D - .5));
+    const M = { id: 'h' + nid++, t, d: Math.max(.5, Math.min(3, D - t)), look: lookOf() };
+    const base = JSON.parse(absBase); S.layers = base.layers; Object.assign(S.light, base.light); absBase = null; absManual = false;
+    if (sel && sel !== 'light' && !selL()) sel = null;
+    S.moments = [...(S.moments || []), M]; momCur = M.id; momYield = null;
+    momHold = { M, p0: performance.now(), b, D };
+  });
+  const up = () => {
+    const h = momHold; if (!h) return; momHold = null;
+    h.M.d = Math.max(.5, Math.min(Math.max(3, (performance.now() - h.p0) / 1000), h.D - h.M.t));
+    S.moments.sort((a, c) => a.t - c.t); commit(); audience('tenir', { duree_s: Math.round(h.M.d) }, 10);
+    toast('Tenu ' + fmtS(h.M.d) + ' à ' + fmtT(h.M.t)); drawStrip(); drawArea(); updOv();
+  };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+}
+function uiMoment(m) {
+  const ln = document.getElementById('momline');
+  if (ln) { ln.classList.toggle('on', !!m); if (m) ln.style.width = (1 - clamp((TL.T - m.t) / m.d, 0, 1)) * 100 + '%'; }
+  const h = momHold; if (!h) return;
+  const el = (performance.now() - h.p0) / 1000; h.M.d = Math.max(.5, Math.min(Math.max(3, el), h.D - h.M.t));
+  const sp = h.b.querySelector('span'), bar = h.b.querySelector('i');
+  if (sp) sp.textContent = 'tenu ' + fmtS(Math.max(el, 0));
+  if (bar) bar.style.width = Math.min(1, el / 3) * 100 + '%';
+}
+frame.addEventListener('pointerdown', () => { if (momCur) momYield = momCur; }, { capture: true });
+$('#strip').addEventListener('pointerdown', () => { if (momCur) momYield = momCur; }, { capture: true });
 
 /* ───────── calques ───────── */
 function mAsp(L) { const md = media.get(L.mid); return md ? md.w / md.h : 1; }
@@ -753,10 +808,12 @@ function loop(t) {
   requestAnimationFrame(loop);
   if (paused) return;
   const timed = hasTime();
-  const busy = rec || fade > 0 || t - lastAct < 1500 || S.light.shape === 4 || S.light.shape === 5 || (timed && TL.playing) || S.layers.some(l => l.fx && (l.fxAnim > 0 || l.fx === 3)) || S.layers.some(l => !l.frozen && kindOf(l) === 'vid');
+  const busy = rec || fade > 0 || !!momCur || !!momHold || t - lastAct < 1500 || S.light.shape === 4 || S.light.shape === 5 || (timed && TL.playing) || S.layers.some(l => l.fx && (l.fxAnim > 0 || l.fx === 3)) || S.layers.some(l => !l.frozen && kindOf(l) === 'vid');
   if (!busy && t - lastDraw < 80) return;
   const dtr = Math.min(.25, (t - last) / 1000), dt = Math.min(.1, dtr); last = t; lastDraw = t;
   if (timed) tickTL(dtr);
+  const mo = activeMoment(); if ((mo ? mo.id : null) !== momCur) momSwitch(mo);
+  withLook(mo, () => {
   tickRhythm();
   syncMedia(false);
   if (rec) rec.step();
@@ -765,6 +822,8 @@ function loop(t) {
   const w = rec ? rec.w : W, h = rec ? rec.h : H;
   const snapT = fade > 0 ? pools.get('snap')?.[0] : null;
   renderAll(w, h, rec ? 'rec' : 'disp', null, fade * fade * (3 - 2 * fade), t / 1000, snapT);
+  });
+  uiMoment(mo);
 }
 
 /* ───────── mise en page ───────── */
@@ -795,17 +854,18 @@ function updOv() {
 
 /* ───────── historique ───────── */
 const hist = []; let hpos = -1;
-function stateJS() { return JSON.stringify({ ratio: S.ratio, layers: S.layers, light: S.light, len: S.len, rhythm: S.rhythm }); }
-function commit() {
+function stateJS() { return JSON.stringify({ ratio: S.ratio, layers: S.layers, light: S.light, len: S.len, rhythm: S.rhythm, moments: S.moments }); }
+function commit(keepAbs) {
   const js = stateJS(); if (hist[hpos] && hist[hpos].js === js) return;
+  if (keepAbs !== true) { absBase = null; absManual = false; }
   hist.splice(hpos + 1); hist.push({ js, th: '' }); if (hist.length > 80) hist.shift(); hpos = hist.length - 1;
   const e = hist[hpos];
   requestAnimationFrame(() => requestAnimationFrame(() => { try { const c = document.createElement('canvas'); c.width = 56; c.height = Math.round(56 / aspect()); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); e.th = c.toDataURL('image/jpeg', .7); } catch {} }));
   $('#undo').disabled = hpos < 1;
 }
 function restore(js) {
-  snapshot(); const o = JSON.parse(js);
-  S.ratio = o.ratio; S.layers = o.layers; Object.assign(S.light, o.light); S.len = o.len ?? 15; if (o.rhythm) S.rhythm = o.rhythm;
+  snapshotShown(); const o = JSON.parse(js); absBase = null; absManual = false; momCur = null; momSel = null;
+  S.ratio = o.ratio; S.layers = o.layers; S.moments = o.moments || []; Object.assign(S.light, o.light); S.len = o.len ?? 15; if (o.rhythm) S.rhythm = o.rhythm;
   for (const L of S.layers) { const md = media.get(L.mid); if (md?.kind === 'draw' && md.sig !== sigOf(L)) renderDraw(L); }
   if (sel && sel !== 'light' && !selL()) sel = null;
   layout(); syncVideos(); drawStrip(); drawArea();
@@ -854,7 +914,9 @@ function drawArea() {
   const hw = document.createElement('div'); hw.className = 'hourw';
   hw.innerHTML = `<input type="range" class="hour" min="0" max="1000" value="${Math.round(S.light.hour * 1000)}" aria-label="Heure de la lumière"><div class="ticks"><span>aube</span><span>midi</span><span>crépuscule</span><span>nuit</span></div>`;
   const hr = hw.querySelector('input'); hr.oninput = () => { S.light.hour = hr.value / 1000; }; hr.onchange = commit; v.append(hw);
-  const ar = document.createElement('div'); ar.className = 'absrow'; ar.innerHTML = '<button class="abs" id="rnd">composition abstraite</button>'; ar.firstChild.onclick = () => abstractComp(); v.append(ar);
+  const ar = document.createElement('div'); ar.className = 'absrow'; ar.innerHTML = '<button class="abs" id="rnd">composition abstraite</button>'; ar.firstChild.onclick = () => abstractComp();
+  if (absBase && hasTime()) { const tb = document.createElement('button'); tb.className = 'tenir'; tb.id = 'tenir'; tb.setAttribute('aria-label', 'Tenir cette composition sur la vidéo : 3 secondes, ou tant que le doigt reste posé'); const sp = document.createElement('span'); sp.textContent = 'tenir'; tb.append(sp, document.createElement('i')); wireTenir(tb); ar.append(tb); }
+  v.append(ar);
   area.append(v);
 }
 function openPanel(k) { panel = k; drawArea(); }
@@ -925,15 +987,33 @@ function drawPanel(area) {
     const tl = document.createElement('div'); tl.className = 'tl';
     const stp = niceStep(D); let rh = '<div class="tlr" data-rul>'; for (let t = 0; t <= D + 1e-6; t += stp) rh += `<span style="left:${t / D * 100}%">${fmtT(t)}</span>`; tl.innerHTML = rh + '</div>';
     const row = (key, lab, a, b, on, cls) => { const r = document.createElement('div'); r.className = 'tlrow' + (on ? ' on' : ''); r.dataset.k = key; r.innerHTML = `<span class="lab"></span><div class="trk"><div class="bar ${cls || ''}" style="left:${a / D * 100}%;width:${Math.max(0, Math.min(b, D) - a) / D * 100}%"><i class="hl"></i><i class="hr"></i></div></div>`; if (lab) r.firstChild.append(lab); return r; };
+    if (S.moments.length) {
+      const r = document.createElement('div'); r.className = 'tlrow' + (S.moments.some(x => x.id === momSel) ? ' on' : ''); r.dataset.k = 'mom';
+      const lab = document.createElement('span'); lab.className = 'lab'; lab.innerHTML = svg('tenir');
+      const trk = document.createElement('div'); trk.className = 'trk';
+      for (const M of S.moments) {
+        const bar = document.createElement('div'); bar.className = 'bar mom' + (M.id === momSel ? ' on' : ''); bar.dataset.m = M.id;
+        bar.style.left = M.t / D * 100 + '%'; bar.style.width = Math.max(0, Math.min(M.t + M.d, D) - M.t) / D * 100 + '%';
+        const hl = document.createElement('i'), hr = document.createElement('i'); hl.className = 'hl'; hr.className = 'hr'; bar.append(hl, hr); trk.append(bar);
+      }
+      r.append(lab, trk); tl.append(r);
+    }
     [...S.layers].reverse().forEach(Ly => { const md = media.get(Ly.mid); let lab = null; if (md?.thumb) { lab = document.createElement('canvas'); lab.width = 88; lab.height = 110; lab.getContext('2d').drawImage(md.thumb, 0, 0); } tl.append(row(Ly.id, lab, Ly.t0 || 0, barEnd(Ly, D), Ly.id === sel)); });
     if (MUS) { const md = media.get(MUS.mid), r = row('mus', null, MUS.t0, MUS.t0 + (mdur(md) || D), false, 'mus'); r.firstChild.innerHTML = svg('musique'); r.querySelectorAll('.hl,.hr').forEach(x => x.remove()); tl.append(r); }
     tl.insertAdjacentHTML('beforeend', '<div class="phl" id="phl"></div>');
     pc.append(tl); wireTL(tl, D);
-    if (L) {
+    const Ms = S.moments.find(x => x.id === momSel);
+    if (Ms) {
+      const DS2 = [2, 3, 5, 8], row = chips(DS2.map(x => x + ' s'), DS2.indexOf(Math.round(Ms.d)), i => { Ms.d = Math.max(.5, Math.min(DS2[i], tlDur() - Ms.t)); drawArea(); });
+      row.append(...acts(['Revoir', 'Retirer'], i => {
+        if (i === 0) { TL.T = Math.max(0, Ms.t - 1); TL.playing = true; momYield = null; syncMedia(true); uiTime(); document.querySelectorAll('[data-play]').forEach(b => b.innerHTML = playIcon()); }
+        else { S.moments = S.moments.filter(x => x !== Ms); momSel = null; commit(); drawArea(); }
+      }).children); pc.append(row);
+    } else if (L) {
       pc.append(slider('Fondu', 0, 30, Math.round((L.fade ?? .5) * 10), x => (x / 10).toFixed(1) + ' s', x => L.fade = x / 10));
       if (kindOf(L) === 'vid') pc.append(chips(['En boucle', 'Une fois'], L.loop === false ? 1 : 0, i => { L.loop = i === 0; drawArea(); }));
       pc.append(acts(['Toute la durée'], () => { L.t0 = 0; L.t1 = null; commit(); drawArea(); }));
-    } else { const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Touchez une ligne pour choisir un calque, puis glissez sa barre : il apparaîtra à ce moment-là. Les bords de la barre règlent l\'entrée et la sortie.'; pc.append(n); }
+    } else { const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Touchez une ligne pour choisir un calque, puis glissez sa barre : il apparaîtra à ce moment-là. Les bords de la barre règlent l\'entrée et la sortie.' + (S.moments.length ? ' La ligne du haut porte les moments tenus : glissez-les, ou touchez-en un pour sa durée.' : ''); pc.append(n); }
     if (!hasMediaTime()) { const d = slider('Durée', 5, 600, S.len || 15, x => fmtT(x), x => { S.len = x; }); d.querySelector('input').addEventListener('change', () => drawArea()); pc.append(d); }
     uiTime();
   } else if (panel === 'mouvement' && L) {
@@ -1027,6 +1107,13 @@ function wireTL(tl, D) {
     if (rul) { g = { seek: true, r: rul.getBoundingClientRect() }; TL.scrub = true; rul.setPointerCapture(e.pointerId); seekTo(e); return; }
     if (!row) return;
     const k = row.dataset.k;
+    if (k === 'mom') {
+      const M = bar && S.moments.find(x => x.id === bar.dataset.m); if (!M) return;
+      momSel = M.id; tl.querySelectorAll('.bar.mom').forEach(x => x.classList.toggle('on', x === bar)); row.classList.add('on');
+      g = { bar, w: bar.parentElement.clientWidth || 1, mode: e.target.classList.contains('hl') ? 'l' : e.target.classList.contains('hr') ? 'r' : 'm', M, a0: M.t, b0: M.t + M.d, x0: e.clientX, moved: false };
+      bar.setPointerCapture(e.pointerId); e.preventDefault(); return;
+    }
+    momSel = null;
     if (k !== 'mus' && k !== sel) { sel = k; drawStrip(); updOv(); tl.querySelectorAll('.tlrow').forEach(x => x.classList.toggle('on', x === row)); if (!bar) { drawArea(); return; } }
     if (!bar) return;
     const Ly = k === 'mus' ? null : S.layers.find(l => l.id === k);
@@ -1037,6 +1124,11 @@ function wireTL(tl, D) {
   tl.addEventListener('pointermove', e => {
     if (!g) return; if (g.seek) { seekTo(e); return; }
     const dt = (e.clientX - g.x0) / g.w * D; if (Math.abs(e.clientX - g.x0) > 3) g.moved = true; if (!g.moved) return;
+    if (g.M) {
+      let a = g.a0, b = g.b0; const len = b - a;
+      if (g.mode === 'm') { a = clamp(g.a0 + dt, 0, Math.max(0, D - len)); b = a + len; } else if (g.mode === 'l') a = clamp(g.a0 + dt, 0, g.b0 - .5); else b = clamp(g.b0 + dt, g.a0 + .5, D);
+      g.M.t = a; g.M.d = b - a; g.bar.style.left = a / D * 100 + '%'; g.bar.style.width = (b - a) / D * 100 + '%'; return;
+    }
     let a = g.a0, b = g.b0; const len = g.b0 - g.a0;
     if (!g.Ly) { a = Math.max(0, g.a0 + dt); MUS.t0 = a; b = a + len; }
     else if (g.mode === 'm') { if (g.open) { a = clamp(g.a0 + dt, 0, D - .2); g.Ly.t0 = a; b = D; } else { a = clamp(g.a0 + dt, 0, Math.max(0, D - len)); b = a + len; g.Ly.t0 = a; g.Ly.t1 = b >= D - .02 ? null : b; } }
@@ -1044,7 +1136,7 @@ function wireTL(tl, D) {
     else { b = clamp(g.b0 + dt, g.a0 + .2, D); g.Ly.t1 = b >= D - .02 ? null : b; }
     g.bar.style.left = a / D * 100 + '%'; g.bar.style.width = Math.max(0, Math.min(b, D) - a) / D * 100 + '%';
   });
-  const up = () => { if (!g) return; const w = g; g = null; if (w.seek) { TL.scrub = false; syncMedia(true); return; } if (w.moved) { commit(); syncMedia(true); drawArea(); } };
+  const up = () => { if (!g) return; const w = g; g = null; if (w.seek) { TL.scrub = false; syncMedia(true); return; } if (w.moved) { if (w.M) S.moments.sort((a, c) => a.t - c.t); commit(); syncMedia(true); drawArea(); } else if (w.M) drawArea(); };
   tl.addEventListener('pointerup', up); tl.addEventListener('pointercancel', up);
 }
 async function makeModeThumbs(row) {
@@ -1215,7 +1307,9 @@ function abstractComp(quiet) {
   if (!quiet) audience('composition-abstraite', null, 30);
   const all = [...media.values()].filter(m => !m.clone && (m.kind === 'img' || m.kind === 'vid')), mine = all.filter(m => !m.demo);
   const src = mine.length >= 2 ? mine : all; if (!src.length) { toast('Ajoutez une image'); return; }
-  snapshot();
+  if (!absBase) { absBase = JSON.stringify({ layers: S.layers, light: S.light }); absManual = false; }
+  if (!quiet) absManual = true;
+  snapshotShown(); if (!quiet) momCur = null;
   const build = () => {
   const vids = src.filter(m => m.kind === 'vid'), imgs = src.filter(m => m.kind !== 'vid').sort(() => Math.random() - .5);
   const n = Math.max(vids.length, clamp(Math.round(R(2, 4.4)), 2, Math.max(2, Math.min(5, src.length + 2))));
@@ -1251,7 +1345,7 @@ function abstractComp(quiet) {
   };
   for (let tr = 0; tr < 8; tr++) { build(); const m = meanLuma(); if (m > .13 && m < .85) break; }
   if (sel && sel !== 'light' && !selL()) sel = null;
-  syncVideos(); commit(); if (!quiet || !panel || (panel !== 'son' && panel !== 'temps' && panel !== 'favoris' && !selL())) panel = quiet ? panel : null; if (panel && !selL() && !['son', 'temps', 'favoris', 'forme', 'lumiere', 'ambiance', 'matiere', 'format', 'chemin'].includes(panel)) panel = null; drawStrip(); drawArea(); updOv();
+  syncVideos(); commit(true); if (!quiet || !panel || (panel !== 'son' && panel !== 'temps' && panel !== 'favoris' && !selL())) panel = quiet ? panel : null; if (panel && !selL() && !['son', 'temps', 'favoris', 'forme', 'lumiere', 'ambiance', 'matiere', 'format', 'chemin'].includes(panel)) panel = null; drawStrip(); drawArea(); updOv();
 }
 
 /* ───────── export ───────── */
@@ -1367,10 +1461,11 @@ let tt0; function toast(m) { const t = $('#toast'); t.textContent = m; t.classLi
 function hideHint() { $('#hint').classList.remove('on'); }
 
 /* ───────── départ ───────── */
-const NEWS_V = 'n7';
+const NEWS_V = 'n7.3';
 function showNews() {
   const items = [
     ...(PAGES && !standalone() ? [['Installer l\'app', 'Atelier Ando sur ton écran d\'accueil, avec son icône, en plein écran, même hors connexion.', () => { closeSheet(); installApp(); }]] : []),
+    ['Tenir', 'Une composition abstraite te plaît ? Touche « tenir » : elle reste 3 s sur la vidéo qui continue, puis tout revient comme avant. Reste appuyé pour plus long.', () => { closeSheet(); select(null); }],
     ['Pastel', 'Dessine au doigt : pastel gras, craie, arcs, ronds. Tuile « Pastel » dans la bande.', () => { closeSheet(); addPastel(); }],
     ['Musique et rythme', 'Ajoute ta musique ; l\'image respire sur les temps forts. Outil « Musique », puis « Rythme ».', () => { closeSheet(); select(null); MUS ? openPanel('son') : pickMusic(); }],
     ['Temps', 'Place chaque image au moment voulu sur une ligne de temps. Outil « Temps ».', () => { closeSheet(); select(null); openPanel('temps'); }],
@@ -1406,7 +1501,7 @@ async function start() {
   if (seen !== NEWS_V) setTimeout(showNews, 700);
   requestAnimationFrame(loop);
 }
-window.__a = { S, media, get sel() { return sel; }, select, abstractComp, openPanel, closePanel, undo, commit, hist, get hpos() { return hpos; }, compose, finish, pool, exportImg, layout, get blob() { return blob; }, RY, get FAV() { return FAV; }, applyFav, showNews, get rec() { return rec; }, stopRec, TL, get MUS() { return MUS; }, get ac() { return ac; }, tlDur, lw, addPastel, BR, renderDraw, syncMedia };
+window.__a = { S, media, get sel() { return sel; }, select, abstractComp, openPanel, closePanel, undo, commit, hist, get hpos() { return hpos; }, compose, finish, pool, exportImg, layout, get blob() { return blob; }, RY, get FAV() { return FAV; }, applyFav, showNews, get rec() { return rec; }, stopRec, TL, get MUS() { return MUS; }, get ac() { return ac; }, tlDur, lw, addPastel, BR, renderDraw, syncMedia, get momCur() { return momCur; }, get absBase() { return absBase; }, exportVid };
 start();
 })();
 </script>

@@ -4,6 +4,7 @@ Chaque numéro correspond à une version de l'artefact Claude « Atelier Ando v4
 
 | Version | Date | Changements |
 |---|---|---|
+| n°7.3 | 20/12/2026 | « Tenir » : une composition abstraite gardée 3 s, ou tant que le doigt reste posé, sur la vidéo qui continue, puis retour à la composition d'avant ; moments tenus déplaçables et réglables dans Temps (2, 3, 5 ou 8 s), rejoués à chaque passage et dans l'export ; trait de lumière sous l'image pendant un moment |
 | n°7.2 | 20/12/2026 | App installable (écran d'accueil, plein écran, hors connexion), logo « Fente », bouton « Installer l'app » dans le guide, adresse atelier.madness-art.com préparée |
 | n°7.1 | 20/12/2026 | Mise sur GitHub. Polices intégrées (plus aucun appel à Google), CSP stricte, favoris protégés contre l'injection, garde-fou R1 à R10, test de fumée, mesure d'audience anonyme Umami sur la version publique (lieux, appareils, provenance, fonctions utilisées, durée), liens de partage marqués, reprise après perte de mémoire graphique, alerte au-delà de 6 vidéos |
 | n°7 | 20/12/2026 | Lumières Feuillage et Reflet d'eau (remplacent Claustra et Nappe), rythme calé sur la musique, silhouette « Ce qui bouge », Favoris, guide des Nouveautés, outils réordonnés |
