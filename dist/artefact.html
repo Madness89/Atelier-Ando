@@ -363,11 +363,23 @@ const media = new Map();
 S.len = 15; S.rhythm = { k: 1, every: 0 };
 const FAVK = 'atelier-ando-favoris'; let FAV = [], favMem = false; try { const v = JSON.parse(localStorage.getItem(FAVK) || '[]'); FAV = Array.isArray(v) ? v.filter(f => f && typeof f.name === 'string' && Array.isArray(f.styles) && f.light && typeof f.light === 'object') : []; } catch { favMem = true; }
 function favSave() { try { localStorage.setItem(FAVK, JSON.stringify(FAV)); } catch { favMem = true; } }
+/* Version installable : sur le site public seulement (l'artefact Claude n'autorise pas les service workers). */
+let installEvt = null;
+const standalone = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch { return false; } };
+window.addEventListener('beforeinstallprompt', e => { installEvt = e; });
+window.addEventListener('appinstalled', () => { installEvt = null; toast('Atelier Ando est sur ton écran d\'accueil'); audience('installation', null, 0); });
+function installApp() {
+  if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; }); return; }
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  openSheet('<h2>Installer l\'app</h2><p class="note"></p><div class="btns"><button class="pri" id="eNo">Compris</button></div>');
+  $('#sheetIn .note').textContent = ios ? 'Dans Safari : touche Partager, puis « Sur l\'écran d\'accueil ».' : 'Dans Chrome : menu ⋮, puis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».';
+  $('#eNo').onclick = closeSheet;
+}
 /* Mesure d'audience anonyme (Umami Cloud), sans cookie ni stockage, sans le script d'Umami : l'app envoie elle-même
    ses signaux. Active seulement sur la version publique GitHub Pages, jamais dans Claude ; rien n'est envoyé si le
    visiteur a activé « Ne pas me suivre » (DNT ou GPC). Jamais de contenu créé, jamais de nom de fichier. */
-const AUDIENCE = { endpoint: 'https://gateway.umami.is/api/send', website: '', host: 'madness89.github.io' };
-const PAGES = (() => { try { return location.hostname === AUDIENCE.host; } catch { return false; } })();
+const AUDIENCE = { endpoint: 'https://gateway.umami.is/api/send', website: '', hosts: ['madness89.github.io', 'atelier.madness-art.com'] };
+const PAGES = (() => { try { return AUDIENCE.hosts.includes(location.hostname); } catch { return false; } })();
 const audOn = (() => { try { return PAGES && /^[0-9a-f-]{36}$/.test(AUDIENCE.website) && navigator.doNotTrack !== '1' && !navigator.globalPrivacyControl && typeof fetch === 'function'; } catch { return false; } })();
 const audLast = new Map(), audT0 = performance.now();
 function audience(name, data, every = 20) {
@@ -1358,6 +1370,7 @@ function hideHint() { $('#hint').classList.remove('on'); }
 const NEWS_V = 'n7';
 function showNews() {
   const items = [
+    ...(PAGES && !standalone() ? [['Installer l\'app', 'Atelier Ando sur ton écran d\'accueil, avec son icône, en plein écran, même hors connexion.', () => { closeSheet(); installApp(); }]] : []),
     ['Pastel', 'Dessine au doigt : pastel gras, craie, arcs, ronds. Tuile « Pastel » dans la bande.', () => { closeSheet(); addPastel(); }],
     ['Musique et rythme', 'Ajoute ta musique ; l\'image respire sur les temps forts. Outil « Musique », puis « Rythme ».', () => { closeSheet(); select(null); MUS ? openPanel('son') : pickMusic(); }],
     ['Temps', 'Place chaque image au moment voulu sur une ligne de temps. Outil « Temps ».', () => { closeSheet(); select(null); openPanel('temps'); }],
@@ -1376,6 +1389,7 @@ function showNews() {
 $('#brand').onclick = showNews;
 async function start() {
   layout(); audience(null);
+  if (PAGES && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const ms = [];
   for (const [n, u] of DEMO_IMAGES) { try { const m = await loadImage(u, n); m.demo = true; ms.push(m); } catch {} }
   const by = n => ms.find(m => m.name === n) || ms[0];

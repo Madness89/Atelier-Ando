@@ -62,6 +62,13 @@ S = {
 
 Les médias eux-mêmes (`media`, une `Map`) restent hors de l'état : ce sont des fichiers de l'appareil.
 
+## Version installable (site public seulement)
+
+- `manifest.webmanifest` : nom, icônes, couleurs, ouverture en plein écran. Le lancement depuis l'icône arrive dans la mesure d'audience avec `utm_source=app`.
+- `sw.js` : passe d'abord par le réseau, pour que les mises à jour arrivent, et se rabat sur la copie locale hors connexion. Le nom de son cache change à chaque version.
+- `installApp()` : bouton « Installer l'app » du guide, qui ouvre l'invite du navigateur ou explique la marche à suivre sur iPhone.
+- Rien de tout cela dans l'artefact Claude, qui n'autorise pas les service workers.
+
 ## Choix qui comptent
 
 - **Un seul fichier** : l'app marche hors ligne, dans Claude comme sur GitHub Pages, sans installation.

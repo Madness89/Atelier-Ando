@@ -24,7 +24,7 @@ jobs:
       - name: Garde-fou avant toute mise en ligne
         run: python3 _dev/check.py
       - name: Ne publier que l'app
-        run: mkdir site && cp index.html site/ && touch site/.nojekyll
+        run: mkdir site && cp -r index.html manifest.webmanifest sw.js icons site/ && touch site/.nojekyll
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

@@ -28,6 +28,11 @@ dans `drawPanel()`. Pour tout texte qui vient de l'utilisateur, utiliser `textCo
 Le domaine doit aussi être dans `connect-src` (`_dev/build.py`, `_dev/check.py`). C'est un outil tiers :
 il passe donc par un examen de sécurité et l'accord de Mad.
 
+**Changer le logo.** Modifier `_dev/logo.py` (fonctions `fente`, `calques`, `pli`), puis lancer
+`python3 _dev/logo.py` et `python3 _dev/build.py`. La planche de comparaison s'écrit dans `_dev/captures/logos.jpg`.
+
+**Changer l'adresse du site.** Ajouter le nouveau domaine à `AUDIENCE.hosts` (`src/app.html`). L'installation et la mesure y seront actives.
+
 ## Pièges
 
 - `index.html` et `dist/artefact.html` sont générés : une retouche à la main sera refusée (R1).
