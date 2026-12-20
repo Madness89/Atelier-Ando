@@ -20,6 +20,7 @@ puis exporter en image 4K ou en vidéo de la durée voulue.
 | Son | Son des vidéos, musique ajoutée, mélange des volumes ; l'image respire sur les temps forts |
 | Pastel | Dessin au doigt (pastel gras, craie, gomme ; main levée, ligne, arc, rond, carré) |
 | Composition abstraite | Tire un accord complet à l'infini ; les vidéos jouent toujours, les dessins restent |
+| Tenir | Garde une composition abstraite 3 s (ou tant que le doigt reste posé) sur la vidéo qui continue, puis revient à la composition d'avant ; les moments tenus se règlent dans Temps et passent dans l'export |
 | Favoris | Garde un réglage réussi et l'applique à d'autres images |
 | Export | Image 4K (PNG) ; vidéo de 8 s à 1 h, libre, ou de la durée exacte de la piste, son compris |
 

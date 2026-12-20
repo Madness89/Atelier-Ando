@@ -38,6 +38,7 @@ Chaque section est repérée par un commentaire `/* ───────── 
 | interface | `drawStrip`, `drawArea`, `drawPanel`, `chips`, `slider` | bande des calques, outils, panneaux |
 | temps | `transport`, `wireTL`, `tlDur`, `lw` | ligne de temps et apparitions |
 | gestes | pointerdown/move/up, `startStroke`, `shapePts` | déplacer, pincer, dessiner |
+| moments tenus | `activeMoment`, `withLook`, `wireTenir`, `uiMoment` | une composition gardée de t à t + d sur la ligne de temps ; hors des moments, la composition de base |
 | composition abstraite | `abstractComp`, `meanLuma` | tirage au hasard, rejet des résultats trop sombres ou brûlés |
 | export | `exportImg`, `exportVid`, `stopRec`, `recSink`, `save` | 4K, vidéo de toute durée, écrite sur le disque au fil de l'eau |
 | départ | `showNews`, `start` | guide des nouveautés, composition de démonstration |
@@ -56,9 +57,15 @@ S = {
              fx, fxAng, fxAmp, fxN, fxDecay, fxRate, fxAnim, fxDark,  // mouvement
              strokes, over }],   // pastel : traits et « sur la lumière »
   light: { x, y, shape, size, soft, int, hour, shade, atm, mat, haze, grain },
-  len: 15, rhythm: { k, every }
+  len: 15, rhythm: { k, every },
+  moments: [{ id, t, d, look: { layers, light } }]   // compositions tenues de t à t + d
 }
 ```
+
+**Tenir.** La première composition abstraite d'une série garde l'état d'avant (`absBase`). « tenir » range la composition
+affichée dans `S.moments` et remet l'état d'avant dans `S`. À chaque image, `loop()` cherche le moment en cours et
+prête son `look` à `S` le temps du dessin (`withLook`), sans toucher aux vidéos ni au son : elles suivent la même
+ligne de temps. Un fondu de 0,9 s fait l'entrée et la sortie. Toucher l'image pendant un moment rend la main à la base.
 
 Les médias eux-mêmes (`media`, une `Map`) restent hors de l'état : ce sont des fichiers de l'appareil.
 
