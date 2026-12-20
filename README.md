@@ -5,7 +5,7 @@ On empile autant de médias qu'on veut en calques (modes de fusion, masques, mou
 Une lumière qu'on déplace au doigt porte la composition. On peut y ajouter sa musique et dessiner au pastel,
 puis exporter en image 4K ou en vidéo de la durée voulue.
 
-- **App en ligne (version publique)** : https://madness89.github.io/atelier-ando/
+- **App en ligne (version publique)** : https://madness89.github.io/Atelier-Ando/
 - **Version Claude (artefact)** : https://claude.ai/artifact/B3zqscqxoVFCv86LgagTvc
 - **Auteur** : Mad (fondateur). Tous droits réservés, voir [LICENSE](LICENSE).
 
@@ -60,6 +60,6 @@ La version publique mesure les visites de façon anonyme avec Umami Cloud, sans 
 Tableau de bord : https://cloud.umami.is (compte de Mad). On y lit le nombre de visiteurs, leur pays, région et ville,
 l'appareil, le navigateur, la langue, le site d'où ils viennent, la durée des visites et les fonctions utilisées
 (imports, pastel, musique, mouvements, exports, partages). Pour savoir par quel canal arrive une visite,
-partage un lien marqué, par exemple `https://madness89.github.io/atelier-ando/?utm_source=instagram&utm_medium=partage`.
+partage un lien marqué, par exemple `https://madness89.github.io/Atelier-Ando/?utm_source=instagram&utm_medium=partage`.
 Le menu Exporter de l'app les prépare. L'identifiant du site Umami se règle dans `AUDIENCE`, au début de `src/app.html`.
 Détails dans [CONFIDENTIALITE.md](CONFIDENTIALITE.md).

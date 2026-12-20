@@ -5,7 +5,7 @@ et n'a aucun serveur.
 
 ## Mesure d'audience (version publique seulement)
 
-Sur https://madness89.github.io/atelier-ando/ uniquement, l'app envoie à Umami Cloud :
+Sur https://madness89.github.io/Atelier-Ando/ uniquement, l'app envoie à Umami Cloud :
 
 - **une ouverture**, avec la page, le site d'où vient la visite, le lien marqué éventuel (`utm_source`),
   la taille d'écran et la langue du navigateur ;

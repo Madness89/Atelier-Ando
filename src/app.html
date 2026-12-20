@@ -1266,7 +1266,7 @@ function exportMenu() {
     const sh = document.createElement('div'); sh.innerHTML = '<p class="note">Lien à partager : la mesure anonyme saura par quel canal arrivent les visites.</p>';
     const out = document.createElement('p'); out.className = 'note';
     sh.append(acts(['Instagram', 'WhatsApp', 'Mail', 'Message', 'Autre'], i => {
-      const url = 'https://' + AUDIENCE.host + '/atelier-ando/?utm_source=' + ['instagram', 'whatsapp', 'mail', 'message', 'autre'][i] + '&utm_medium=partage';
+      const url = location.origin + location.pathname + '?utm_source=' + ['instagram', 'whatsapp', 'mail', 'message', 'autre'][i] + '&utm_medium=partage';
       audience('partage', { canal: ['instagram', 'whatsapp', 'mail', 'message', 'autre'][i] }, 0); out.textContent = url; navigator.clipboard?.writeText(url).then(() => toast('Lien copié'), () => toast('Copie le lien affiché'));
     }), out);
     $('#eNo').parentElement.before(sh);
