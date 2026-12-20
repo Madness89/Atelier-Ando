@@ -78,6 +78,6 @@ l'appareil, le navigateur, la langue, le site d'où ils viennent, la durée des 
 (imports, pastel, musique, mouvements, exports, partages). Pour savoir par quel canal arrive une visite,
 partage un lien marqué, par exemple `https://atelier.madness-art.com/?utm_source=instagram&utm_medium=partage`.
 Le menu Exporter de l'app les prépare. L'identifiant du site Umami se règle dans `AUDIENCE`, au début de `src/app.html`.
-La porte secrète au bout de « La visite » sur madness-art.com (une fente de lumière chaude, visible dès la sortie, avec la phrase « passé par la lumière »)
+La porte secrète au bout de « La visite » sur madness-art.com (une fente de lumière chaude, visible dès la sortie, avec la phrase « passe par la lumière »)
 mène ici avec `utm_source=madness-art&utm_medium=porte-secrete` : ces visites se lisent à part dans Umami.
 Détails dans [CONFIDENTIALITE.md](CONFIDENTIALITE.md).
