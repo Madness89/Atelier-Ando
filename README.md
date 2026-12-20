@@ -1,0 +1,65 @@
+# Atelier Ando v4
+
+Atelier de fusion d'images et de vidéos, sous une lumière naturelle à la manière de Tadao Ando.
+On empile autant de médias qu'on veut en calques (modes de fusion, masques, mouvements, temps).
+Une lumière qu'on déplace au doigt porte la composition. On peut y ajouter sa musique et dessiner au pastel,
+puis exporter en image 4K ou en vidéo de la durée voulue.
+
+- **App en ligne (version publique)** : https://madness89.github.io/atelier-ando/
+- **Version Claude (artefact)** : https://claude.ai/artifact/B3zqscqxoVFCv86LgagTvc
+- **Auteur** : Mad (fondateur). Tous droits réservés, voir [LICENSE](LICENSE).
+
+## Ce que fait l'app
+
+| Partie | En bref |
+|---|---|
+| Calques | Images et vidéos sans limite, en PIP ou plein cadre ; 18 modes de fusion avec vignettes, opacité, 12 masques, découpe, couleur, vitesse, gel |
+| Lumière | 6 formes (fente, fenêtre, oculus, lames, feuillage, reflet d'eau), heure de l'aube à la nuit, 6 ambiances, matière béton ou eau |
+| Mouvement | Filé, échos, traces : des silhouettes en plusieurs mouvements ; « Ce qui bouge » isole la personne d'une vidéo |
+| Temps | Ligne de temps : chaque calque apparaît au moment choisi, avec un fondu |
+| Son | Son des vidéos, musique ajoutée, mélange des volumes ; l'image respire sur les temps forts |
+| Pastel | Dessin au doigt (pastel gras, craie, gomme ; main levée, ligne, arc, rond, carré) |
+| Composition abstraite | Tire un accord complet à l'infini ; les vidéos jouent toujours, les dessins restent |
+| Favoris | Garde un réglage réussi et l'applique à d'autres images |
+| Export | Image 4K (PNG) ; vidéo de 8 s à 1 h, libre, ou de la durée exacte de la piste, son compris |
+
+## Où sont les choses
+
+```
+index.html            l'app publiée (générée, ne pas modifier à la main)
+dist/artefact.html    la même app pour Claude (générée)
+src/app.html          le code source de l'app (HTML, CSS, JavaScript, shaders)
+src/demo.js           les 3 images de démonstration
+src/fonts/            polices intégrées (licence SIL OFL)
+_dev/build.py         construit index.html et dist/artefact.html depuis src/
+_dev/check.py         garde-fou de sécurité (règles R1 à R10)
+_dev/smoke_test.py    test de fumée dans un vrai navigateur
+_dev/REGLES.md        registre des règles et de leur origine
+docs/ARCHITECTURE.md  comment l'app est construite
+docs/RETRAVAILLER.md  comment la modifier pas à pas
+SECURITY.md           modèle de sécurité
+CONFIDENTIALITE.md    ce que l'app sait (et ne sait pas) des visiteurs
+CHANGELOG.md          historique des versions
+CLAUDE.md             consignes pour toute session Claude qui travaille ici
+```
+
+## Travailler dessus en 3 commandes
+
+```bash
+python3 _dev/build.py        # reconstruit l'app depuis src/
+python3 _dev/check.py        # garde-fou : doit dire « tout est conforme »
+python3 _dev/smoke_test.py   # test dans Chrome (pip install playwright==1.63.0)
+```
+
+Chaque envoi sur GitHub relance ces vérifications (onglet **Actions**, vérification `verify`).
+La version publique se met à jour toute seule quand `main` change, après un nouveau passage du garde-fou.
+
+## Audience
+
+La version publique mesure les visites de façon anonyme avec Umami Cloud, sans cookie ni adresse IP gardée.
+Tableau de bord : https://cloud.umami.is (compte de Mad). On y lit le nombre de visiteurs, leur pays, région et ville,
+l'appareil, le navigateur, la langue, le site d'où ils viennent, la durée des visites et les fonctions utilisées
+(imports, pastel, musique, mouvements, exports, partages). Pour savoir par quel canal arrive une visite,
+partage un lien marqué, par exemple `https://madness89.github.io/atelier-ando/?utm_source=instagram&utm_medium=partage`.
+Le menu Exporter de l'app les prépare. L'identifiant du site Umami se règle dans `AUDIENCE`, au début de `src/app.html`.
+Détails dans [CONFIDENTIALITE.md](CONFIDENTIALITE.md).

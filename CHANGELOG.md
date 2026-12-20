@@ -1,0 +1,13 @@
+# Historique
+
+Chaque numéro correspond à une version de l'artefact Claude « Atelier Ando v4 ».
+
+| Version | Date | Changements |
+|---|---|---|
+| n°7.1 | 20/12/2026 | Mise sur GitHub. Polices intégrées (plus aucun appel à Google), CSP stricte, favoris protégés contre l'injection, garde-fou R1 à R10, test de fumée, mesure d'audience anonyme Umami sur la version publique (lieux, appareils, provenance, fonctions utilisées, durée), liens de partage marqués, reprise après perte de mémoire graphique, alerte au-delà de 6 vidéos |
+| n°7 | 20/12/2026 | Lumières Feuillage et Reflet d'eau (remplacent Claustra et Nappe), rythme calé sur la musique, silhouette « Ce qui bouge », Favoris, guide des Nouveautés, outils réordonnés |
+| n°6 | 20/12/2026 | Mouvement : Filé, Échos, Traces (silhouettes claires ou sombres) |
+| n°5 | 20/12/2026 | Son des vidéos, musique, ligne de temps, pastel (gras, craie, gomme, formes) |
+| n°4 | 20/12/2026 | Vidéo sans limite de durée (de 8 s à 1 h, ou libre), composer pendant l'enregistrement |
+| n°3 | 20/12/2026 | Atelier de calques : PIP, 18 modes avec vignettes, masques, découpe, couleur, vitesse, gel ; lumière d'Ando par-dessus ; composition abstraite ; export 4K et vidéo |
+| n°1–2 | 19–20/12/2026 | Versions « pièce » et « machine qui rêve », abandonnées au profit de l'atelier |

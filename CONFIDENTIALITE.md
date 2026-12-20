@@ -1,0 +1,29 @@
+# Confidentialité
+
+**Tes images, vidéos, sons et dessins ne quittent jamais ton appareil.** L'app les traite dans le navigateur
+et n'a aucun serveur.
+
+## Mesure d'audience (version publique seulement)
+
+Sur https://madness89.github.io/atelier-ando/ uniquement, l'app envoie à Umami Cloud :
+
+- **une ouverture**, avec la page, le site d'où vient la visite, le lien marqué éventuel (`utm_source`),
+  la taille d'écran et la langue du navigateur ;
+- **les fonctions utilisées**, avec quelques chiffres : import (nombre d'images et de vidéos), pastel, musique, rythme,
+  mouvement, silhouette, favori, composition abstraite, export image (format, nombre de calques),
+  export vidéo (durée, format, avec ou sans son), partage (canal choisi) ;
+- **la fin de visite** : durée, nombre de calques et de vidéos, musique ou non.
+
+Umami en déduit de lui-même le pays, la région et la ville, l'appareil, le navigateur et le système, puis jette l'adresse IP.
+Aucun cookie, aucun identifiant stocké chez le visiteur, jamais le contenu créé ni un nom de fichier.
+Si le navigateur demande à ne pas être suivi (« Do Not Track » ou « Global Privacy Control »), rien n'est envoyé.
+
+Sur la version Claude, aucune mesure : l'artefact bloque tout appel extérieur.
+
+## Ce qu'on ne peut pas savoir
+
+Qui sont les visiteurs, nommément. C'est voulu : le RGPD l'interdit sans consentement, et l'app n'en a pas besoin.
+
+## Stockage local
+
+Les favoris restent dans le navigateur de chacun. Ils se suppriment depuis l'app (×) ou en vidant les données du site.
