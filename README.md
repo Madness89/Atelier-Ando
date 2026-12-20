@@ -5,7 +5,7 @@ On empile autant de médias qu'on veut en calques (modes de fusion, masques, mou
 Une lumière qu'on déplace au doigt porte la composition. On peut y ajouter sa musique et dessiner au pastel,
 puis exporter en image 4K ou en vidéo de la durée voulue.
 
-- **App en ligne (version publique)** : https://madness89.github.io/Atelier-Ando/
+- **App en ligne (version publique)** : https://atelier.madness-art.com (l'ancienne adresse https://madness89.github.io/Atelier-Ando/ y renvoie)
 - **Version Claude (artefact)** : https://claude.ai/artifact/B3zqscqxoVFCv86LgagTvc
 - **Auteur** : Mad (fondateur). Tous droits réservés, voir [LICENSE](LICENSE).
 
@@ -68,6 +68,7 @@ python3 _dev/smoke_test.py   # test dans Chrome (pip install playwright==1.63.0)
 
 Chaque envoi sur GitHub relance ces vérifications (onglet **Actions**, vérification `verify`).
 La version publique se met à jour toute seule quand `main` change, après un nouveau passage du garde-fou.
+`main` est protégée : on n'y entre que par une demande de fusion dont la vérification `verify` est verte ; ni écrasement ni suppression.
 
 ## Audience
 
@@ -75,8 +76,8 @@ La version publique mesure les visites de façon anonyme avec Umami Cloud, sans 
 Tableau de bord : https://cloud.umami.is (compte de Mad). On y lit le nombre de visiteurs, leur pays, région et ville,
 l'appareil, le navigateur, la langue, le site d'où ils viennent, la durée des visites et les fonctions utilisées
 (imports, pastel, musique, mouvements, exports, partages). Pour savoir par quel canal arrive une visite,
-partage un lien marqué, par exemple `https://madness89.github.io/Atelier-Ando/?utm_source=instagram&utm_medium=partage`.
+partage un lien marqué, par exemple `https://atelier.madness-art.com/?utm_source=instagram&utm_medium=partage`.
 Le menu Exporter de l'app les prépare. L'identifiant du site Umami se règle dans `AUDIENCE`, au début de `src/app.html`.
-La porte secrète au bout de « La visite » sur madness-art.com (une fente de lumière qui s'ouvre après quelques secondes face à la sortie)
+La porte secrète au bout de « La visite » sur madness-art.com (une fente de lumière chaude, visible dès la sortie, avec la phrase « passé par la lumière »)
 mène ici avec `utm_source=madness-art&utm_medium=porte-secrete` : ces visites se lisent à part dans Umami.
 Détails dans [CONFIDENTIALITE.md](CONFIDENTIALITE.md).

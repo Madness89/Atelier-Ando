@@ -5,7 +5,7 @@ import asyncio, mimetypes, os, shutil, sys
 from pathlib import Path
 from playwright.async_api import async_playwright
 ROOT = Path(__file__).resolve().parent.parent
-BASE = 'https://madness89.github.io/Atelier-Ando/'
+BASE = 'https://atelier.madness-art.com/'
 CHROME = os.environ.get('CHROME') or shutil.which('google-chrome') or '/usr/bin/google-chrome'
 mimetypes.add_type('application/manifest+json', '.webmanifest')
 
