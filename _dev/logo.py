@@ -1,4 +1,4 @@
-"""Génère le logo et les icônes de l'app (« Pli de lumière »). Prérequis : pip install numpy opencv-python-headless.
+"""Génère le logo et les icônes de l'app (logo retenu par Mad le 20/12/2026 : A « Fente »). Prérequis : pip install numpy opencv-python-headless.
 Usage : python3 _dev/logo.py  (écrit src/brand/*.png et _dev/captures/logos.jpg)"""
 import numpy as np, cv2
 from pathlib import Path
@@ -73,17 +73,18 @@ for i,(k,v) in enumerate(icons.items()):
     cv2.putText(sheet,names[i],(x,600),cv2.FONT_HERSHEY_SIMPLEX,1.0,(220,225,230),2,cv2.LINE_AA)
 (ROOT/'_dev'/'captures').mkdir(exist_ok=True); cv2.imwrite(str(ROOT/'_dev'/'captures'/'logos.jpg'),sheet,[cv2.IMWRITE_JPEG_QUALITY,90])
 
-# ---- export des icônes de l'app (Pli de lumière) ----
+# ---- export des icônes de l'app : logo retenu = A « Fente » ----
+CHOSEN = fente
 import os
 out=str(ROOT/'src'/'brand'); os.makedirs(out,exist_ok=True)
-def pli_scaled(sc):
+def chosen_scaled(sc):
     global soft_mask
     base=soft_mask
     def sm(poly,blur): return base([(N/2+(x-N/2)*sc, N/2+(y-N/2)*sc) for x,y in poly], blur*sc if blur else blur)
     soft_mask=sm
-    try: return pli()
+    try: return CHOSEN()
     finally: soft_mask=base
-full=pli().astype(np.uint8); mask=pli_scaled(0.78).astype(np.uint8)
+full=CHOSEN().astype(np.uint8); mask=chosen_scaled(0.78).astype(np.uint8)
 for name,img,s in [('icon-512.png',full,512),('icon-192.png',full,192),('icon-maskable-512.png',mask,512),('apple-touch-icon.png',full,180),('favicon-48.png',full,48)]:
     cv2.imwrite(os.path.join(out,name), cv2.resize(img,(s,s),interpolation=cv2.INTER_AREA), [cv2.IMWRITE_PNG_COMPRESSION, 9])
 print(sorted(os.listdir(out)))

@@ -25,7 +25,7 @@ puis exporter en image 4K ou en vidéo de la durée voulue.
 
 ## L'installer comme une app
 
-Sur la version publique, l'app s'installe sur l'écran d'accueil, avec son icône « Pli de lumière ».
+Sur la version publique, l'app s'installe sur l'écran d'accueil, avec son icône « Fente » (une fente de lumière dans le béton).
 Elle s'ouvre en plein écran et marche même hors connexion.
 
 - **Android** : Chrome propose « Installer l'application ». Sinon : menu ⋮, puis « Ajouter à l'écran d'accueil ».
@@ -76,4 +76,6 @@ l'appareil, le navigateur, la langue, le site d'où ils viennent, la durée des 
 (imports, pastel, musique, mouvements, exports, partages). Pour savoir par quel canal arrive une visite,
 partage un lien marqué, par exemple `https://madness89.github.io/Atelier-Ando/?utm_source=instagram&utm_medium=partage`.
 Le menu Exporter de l'app les prépare. L'identifiant du site Umami se règle dans `AUDIENCE`, au début de `src/app.html`.
+La porte secrète au bout de « La visite » sur madness-art.com (une fente de lumière qui s'ouvre après quelques secondes face à la sortie)
+mène ici avec `utm_source=madness-art&utm_medium=porte-secrete` : ces visites se lisent à part dans Umami.
 Détails dans [CONFIDENTIALITE.md](CONFIDENTIALITE.md).
