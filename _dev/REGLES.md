@@ -5,7 +5,7 @@ Chaque règle a une origine. Le garde-fou `_dev/check.py` applique les règles R
 | Règle | Contenu | Origine |
 |---|---|---|
 | R1 | `index.html` et `dist/artefact.html` sont toujours reconstruits depuis `src/`, jamais retouchés | Mise en place GitHub, 20/12/2026 |
-| R2 | La version publique porte une CSP stricte (scripts par empreinte, un seul domaine sortant) | Audit de sécurité, 20/12/2026 |
+| R2 | La version publique porte une CSP stricte (scripts par empreinte, un seul domaine sortant ; service worker et manifeste du site seulement) | Audit de sécurité, 20/12/2026 ; app installable, 20/12/2026 |
 | R3 | Aucune ressource chargée de l'extérieur | Audit : les polices Google transmettaient l'IP des visiteurs |
 | R4 | Ni `eval`, ni `new Function`, ni `document.write` | Audit de sécurité |
 | R5 | Aucune valeur variable dans du HTML sans examen ; le texte saisi passe par `textContent` | Audit : le nom d'un favori pouvait injecter du HTML |

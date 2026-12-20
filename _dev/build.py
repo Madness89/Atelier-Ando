@@ -43,25 +43,44 @@ def csp_for(html):
                       for s in inline_scripts(html))
     return ("default-src 'none'; "
             f"script-src {hashes}; "
-            "style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; font-src data:; "
+            "style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; font-src data:; "
             f"connect-src {AUDIENCE_HOST}; "
-            "base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'none'; manifest-src 'none'")
+            "base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'")
+
+
+PWA = ('<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icons/favicon-48.png">'
+       '<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes">'
+       '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Atelier Ando">'
+       '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">')
+ICONS = ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-48.png']
 
 
 def build():
     tpl = (SRC / 'app.html').read_text(encoding='utf-8')
     demo = (SRC / 'demo.js').read_text(encoding='utf-8')
     body = tpl.replace('%%FONTS%%', fonts_css()).replace('%%DEMO%%', demo)
-    artefact = body.replace('%%CSP%%\n', '')
-    pages = body.replace('%%CSP%%', f'<meta http-equiv="Content-Security-Policy" content="{csp_for(artefact)}">')
+    artefact = body.replace('%%CSP%%\n', '').replace('%%PWA%%\n', '')
+    pages = (body.replace('%%PWA%%', PWA)
+             .replace('%%CSP%%', f'<meta http-equiv="Content-Security-Policy" content="{csp_for(artefact)}">'))
     return pages, artefact
+
+
+def extras(pages):
+    version = hashlib.sha256(pages.encode()).hexdigest()[:12]
+    out = {ROOT / 'manifest.webmanifest': (SRC / 'manifest.webmanifest').read_text(encoding='utf-8'),
+           ROOT / 'sw.js': (SRC / 'sw.js').read_text(encoding='utf-8').replace('%%VERSION%%', version)}
+    for f in ICONS:
+        out[ROOT / 'icons' / f] = (SRC / 'brand' / f).read_bytes()
+    return out
 
 
 def main():
     pages, artefact = build()
-    targets = {ROOT / 'index.html': pages, ROOT / 'dist' / 'artefact.html': artefact}
+    targets = {ROOT / 'index.html': pages, ROOT / 'dist' / 'artefact.html': artefact, **extras(pages)}
+    def same(p, c):
+        return p.exists() and (p.read_bytes() == c if isinstance(c, bytes) else p.read_text(encoding='utf-8') == c)
     if '--check' in sys.argv:
-        bad = [p.relative_to(ROOT) for p, c in targets.items() if not p.exists() or p.read_text(encoding='utf-8') != c]
+        bad = [p.relative_to(ROOT) for p, c in targets.items() if not same(p, c)]
         if bad:
             print('Fichiers construits différents des sources :', ', '.join(map(str, bad)))
             print('Lance : python3 _dev/build.py, puis valide le résultat.')
@@ -70,8 +89,12 @@ def main():
         return
     for p, c in targets.items():
         p.parent.mkdir(exist_ok=True)
-        p.write_text(c, encoding='utf-8')
-        print('écrit', p.relative_to(ROOT), f'({len(c.encode()) // 1024} Ko)')
+        if isinstance(c, bytes):
+            p.write_bytes(c)
+        else:
+            p.write_text(c, encoding='utf-8')
+        size = len(c) if isinstance(c, bytes) else len(c.encode())
+        print('écrit', p.relative_to(ROOT), f'({size // 1024} Ko)')
 
 
 if __name__ == '__main__':
