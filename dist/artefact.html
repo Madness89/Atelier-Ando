@@ -1830,21 +1830,12 @@ function hideHint() { $('#hint').classList.remove('on'); }
 /* ───────── départ ───────── */
 const NEWS_V = 'n8.3';
 function showNews() {
+  /* à l'ouverture, seulement l'indispensable : installer, ce qui est nouveau, et que rien ne se perd */
   const items = [
-    ...(PAGES && !standalone() ? [['Installer l\'app', 'Atelier Ando sur ton écran d\'accueil, avec son icône, en plein écran, même hors connexion.', () => { closeSheet(); installApp(); }]] : []),
-    ['Pli et Amorce', 'Pli : un calque se replie sur lui-même le long d\'un axe (touche un calque, puis « Pli »). Amorce : grain, chaleur et lumière qui fuit d\'une pellicule (outil « Matière »). La composition abstraite peut maintenant tout tirer, Pli et Amorce compris.', () => { closeSheet(); const L = S.layers.find(l => kindOf(l) !== 'draw'); if (L) { select(L.id); openPanel('pli'); } else { select(null); openPanel('matiere'); } }],
-    ['Compos', 'Tes compositions s\'enregistrent seules et reviennent quand tu rouvres l\'app. Outil « Compos » : les retrouver, les nommer, en commencer une nouvelle. Chaque « tenir » y est gardé.', () => { closeSheet(); select(null); openPanel('compos'); }],
-    ...(PAGES ? [['Partager vers Atelier Ando', 'Depuis Google Photos ou la galerie : Partager, puis Atelier Ando. La photo ou la vidéo arrive dans ton montage. Un appui long sur l\'icône ouvre aussi une nouvelle composition, la composition abstraite ou tes compos.', null]] : []),
-    ['Composition abstraite', 'Elle ne puise plus que dans les images et vidéos de ton montage : une image supprimée ne revient plus.', () => { closeSheet(); select(null); }],
-    ['Tenir', 'Une composition abstraite te plaît ? Touche « tenir » : elle reste 3 s sur la vidéo qui continue, puis tout revient comme avant. Reste appuyé pour plus long.', () => { closeSheet(); select(null); }],
-    ['Pastel', 'Dessine au doigt : pastel gras, craie, arcs, ronds. Tuile « Pastel » dans la bande.', () => { closeSheet(); addPastel(); }],
-    ['Musique et rythme', 'Ajoute ta musique ; l\'image respire sur les temps forts. Outil « Musique », puis « Rythme ».', () => { closeSheet(); select(null); MUS ? openPanel('son') : pickMusic(); }],
-    ['Temps', 'Place chaque image au moment voulu sur une ligne de temps. Outil « Temps ».', () => { closeSheet(); select(null); openPanel('temps'); }],
-    ['Mouvement', 'Filé, échos, traces : des silhouettes en plusieurs mouvements. Touche un calque, puis « Mouvement ».', () => { closeSheet(); const L = S.layers[S.layers.length - 1]; if (L) { select(L.id); openPanel('mouvement'); } }],
-    ['Silhouette', 'Sur une vidéo : Masque → « Ce qui bouge » isole la personne qui bouge.', () => { closeSheet(); const L = S.layers.find(l => kindOf(l) === 'vid'); if (L) { select(L.id); openPanel('masque'); } else toast('Ajoute d\'abord une vidéo'); }],
-    ['Favoris', 'Garde un réglage réussi et applique-le à d\'autres images. Outil « Favoris ».', () => { closeSheet(); select(null); openPanel('favoris'); }],
-    ['Verre d\'eau, Voile, Albâtre', 'Trois lumières qui traversent l\'eau, un voile, une pierre claire : elles remplacent Lames et Reflet d\'eau. Outil « Forme ».', () => { closeSheet(); select(null); openPanel('forme'); }],
-    ['Confidentialité', 'Tes images, vidéos, sons et dessins ne quittent jamais ton appareil.' + (audOn ? ' Une mesure d\'audience anonyme, sans cookie ni adresse IP gardée, compte les visites et les fonctions utilisées.' : ''), null]
+    ...(PAGES && !standalone() ? [['Installer l\'app', 'Sur ton écran d\'accueil, en plein écran, même hors connexion.', () => { closeSheet(); installApp(); }]] : []),
+    ['Pli et Amorce', 'Pli replie un calque sur lui-même. Amorce donne le grain et la lueur d\'une pellicule (outil « Matière »). La composition abstraite peut tout tirer.', () => { closeSheet(); const L = S.layers.find(l => kindOf(l) !== 'draw'); if (L) { select(L.id); openPanel('pli'); } else { select(null); openPanel('matiere'); } }],
+    ['Compos', 'Tes compositions s\'enregistrent seules et reviennent quand tu rouvres l\'app.', () => { closeSheet(); select(null); openPanel('compos'); }],
+    ['Confidentialité', 'Tes images, vidéos et sons ne quittent jamais ton téléphone.' + (audOn ? ' Seule une mesure d\'audience anonyme compte les visites.' : ''), null]
   ];
   openSheet('<h2>Nouveautés</h2><div class="news"></div><div class="btns"><button class="pri" id="eNo">C\'est noté</button></div>');
   const box = $('#sheetIn .news');
