@@ -48,6 +48,7 @@ main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
 .rh{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink);flex:none;margin-top:4px}.rh i{flex:1;height:2px;background:var(--line);position:relative;overflow:hidden}.rh b{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ink)}
 .fav{display:flex;gap:8px;flex:none}.fav input{flex:1;height:36px;background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;font-size:13px;padding:0 2px}.fav button{height:36px;padding:0 14px;border:1px solid var(--line);font-size:13px}
 .favs{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;flex:none}.fv{flex:none;position:relative;width:60px}.fv .ap{display:flex;flex-direction:column;gap:3px;width:60px;font-size:10px;color:var(--soft)}.fv img,.fv .ap span{width:60px;height:75px;object-fit:cover;display:block;background:#1b1b1a}.fv em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fv .x{position:absolute;top:2px;right:2px;width:20px;height:20px;background:rgba(17,17,16,.8);font-size:13px;line-height:1}
+.shp{display:flex;gap:8px;margin:4px 0 10px}.shp img{width:64px;height:80px;object-fit:cover;display:block}
 .cps .fv,.cps .fv .ap{width:72px}.cps .fv img,.cps .fv .ap span{width:72px;height:90px}.cps .ap[aria-current=true] img,.cps .ap[aria-current=true] span{outline:1px solid #e3a974;outline-offset:2px}.cps .ap[aria-current=true] em{color:#e3a974}
 .news{display:flex;flex-direction:column;gap:2px;max-height:52dvh;overflow-y:auto}.news div{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.news p{flex:1;font-size:12.5px;color:var(--soft)}.news b{display:block;font-weight:500;color:var(--ink);font-size:13.5px}.news button{flex:none;height:32px;padding:0 12px;border:1px solid var(--line);font-size:12.5px}
 .tool{flex:none;width:60px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 0 4px;color:var(--soft);font-size:10.5px;white-space:nowrap}
@@ -1756,8 +1757,20 @@ async function receiveShared() {
       if (r) { const b = await r.blob(); let n = ''; try { n = decodeURIComponent(r.headers.get('X-Nom') || ''); } catch {} files.push(new File([b], n || 'partage', { type: b.type || '', lastModified: Date.now() })); }
       await c.delete(k);
     }
-    if (files.length) { audience('partage', { medias: files.length }, 0); await importFiles(files); }
+    const ok = files.filter(f => /^(image|video|audio)\//.test(f.type || '')).slice(0, 20);
+    if (ok.length) askShared(ok);
   } catch { toast('Le partage n\'a pas pu s\'ouvrir'); }
+}
+/* n'importe quel site peut envoyer un formulaire vers ./partage : rien n'entre dans la compo sans l'accord de la personne */
+function askShared(files) {
+  openSheet('<h2>Ajouter au montage ?</h2><div class="shp"></div><p class="note"></p><div class="btns"><button id="eNo">Ignorer</button><button class="pri" id="eAdd">Ajouter</button></div>');
+  const urls = [], box = $('#sheetIn .shp'), nv = files.filter(f => f.type.startsWith('video')).length, na = files.filter(f => f.type.startsWith('audio')).length, ni = files.length - nv - na;
+  for (const f of files.filter(f => f.type.startsWith('image')).slice(0, 4)) { const u = URL.createObjectURL(f), im = document.createElement('img'); im.alt = ''; im.src = u; urls.push(u); box.append(im); }
+  const part = [[ni, 'image'], [nv, 'vidéo'], [na, 'son']].filter(x => x[0]).map(([k, w]) => k + ' ' + w + (k > 1 ? 's' : '')).join(', ');
+  $('#sheetIn .note').textContent = 'Reçu d\'une autre app : ' + part + '. Rien n\'entre dans ta compo sans ton accord.';
+  const done = () => { closeSheet(); urls.forEach(u => URL.revokeObjectURL(u)); };
+  $('#eNo').onclick = () => { done(); toast('Partage ignoré'); };
+  $('#eAdd').onclick = () => { done(); audience('partage', { medias: files.length }, 0); importFiles(files); };
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 window.addEventListener('pagehide', () => { saveNow(); });
@@ -1821,7 +1834,7 @@ async function start() {
   if (ouvrir === 'abstraite') setTimeout(() => abstractComp(), 700);
   if (q.has('partage')) receiveShared();
   let seen = null; try { seen = localStorage.getItem('atelier-ando-vu'); } catch {}
-  if (seen !== NEWS_V) setTimeout(showNews, porte ? 5600 : 700);
+  if (seen !== NEWS_V && !q.has('partage')) setTimeout(showNews, porte ? 5600 : 700);
   requestAnimationFrame(loop);
 }
 window.__a = { S, media, get sel() { return sel; }, select, abstractComp, openPanel, closePanel, undo, commit, hist, get hpos() { return hpos; }, compose, finish, pool, exportImg, layout, get blob() { return blob; }, RY, get FAV() { return FAV; }, applyFav, showNews, get rec() { return rec; }, stopRec, TL, get MUS() { return MUS; }, get ac() { return ac; }, tlDur, lw, addPastel, BR, renderDraw, syncMedia, get momCur() { return momCur; }, get absBase() { return absBase; }, exportVid, get CUR() { return CUR; }, get COMPOS() { return COMPOS; }, get dbOk() { return dbOk; }, saveNow, openCompo, newCompo, deleteCompo, importFiles, listCompos };

@@ -9,7 +9,7 @@ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c =>
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== SHARE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 async function receive(req) {
   try {
-    const fd = await req.formData(), files = fd.getAll('media').filter(f => f && typeof f !== 'string'), c = await caches.open(SHARE);
+    const fd = await req.formData(), files = fd.getAll('media').filter(f => f && typeof f !== 'string' && /^(image|video|audio)\//.test(f.type || '')).slice(0, 20), c = await caches.open(SHARE);
     for (const k of await c.keys()) await c.delete(k);
     let i = 0;
     for (const f of files) await c.put('./partage/' + i++, new Response(f, { headers: { 'Content-Type': f.type || 'application/octet-stream', 'X-Nom': encodeURIComponent(f.name || '') } }));
