@@ -22,6 +22,7 @@ puis exporter en image 4K ou en vidéo de la durée voulue.
 | Pastel | Dessin au doigt (pastel gras, craie, gomme ; main levée, ligne, arc, rond, carré) |
 | Composition abstraite | Tire un accord complet à l'infini ; les vidéos jouent toujours, les dessins restent |
 | Tenir | Garde une composition abstraite 3 s (ou tant que le doigt reste posé) sur la vidéo qui continue, puis revient à la composition d'avant ; les moments tenus se règlent dans Temps et passent dans l'export ; chaque composition tenue est aussi gardée dans Compos |
+| Le texte | Toucher le titre « Atelier Ando » ouvre le texte de l'atelier ; les Nouveautés sont à un geste |
 | Compos | Chaque composition s'enregistre seule sur l'appareil (médias, dessins, musique, lumière, moments) et revient à la réouverture de l'app ; les retrouver, les nommer, les supprimer, en commencer une nouvelle |
 | Favoris | Garde un réglage réussi et l'applique à d'autres images |
 | Export | Image 4K (PNG) ; vidéo de 8 s à 1 h, libre, ou de la durée exacte de la piste, son compris |
