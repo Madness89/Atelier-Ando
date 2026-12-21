@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p0ML6o0hddLXn+jZcrT7F9Hm49+EItD9LDZYy3nM/F4=' 'sha256-QbbAMcm0vKOKaFQLX7F1/BZqE4XYShqq3kmCBDG/o+M='; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; font-src data:; connect-src https://gateway.umami.is; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p0ML6o0hddLXn+jZcrT7F9Hm49+EItD9LDZYy3nM/F4=' 'sha256-cOvVv4FyV0k5gie4IfhxAYhB56HCs9Wzh9+fTNHBMR4='; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; font-src data:; connect-src https://gateway.umami.is; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Atelier Ando v4</title>
 <meta name="claude:search" content="Atelier Ando v4 : un atelier de fusion. Autant d'images et de vidéos que vous voulez, empilées en calques avec mode de fusion (vignettes d'aperçu), opacité, masque, découpe, couleur, vitesse. Par-dessus, une lumière naturelle à la manière d'Ando, déplaçable au doigt, dont l'heure change la couleur. Composition abstraite à l'infini, retour, export image 4K et vidéo.">
@@ -1017,7 +1017,7 @@ function drawPanel(area) {
     const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Nue rend la fusion telle quelle ; la lumière reste par-dessus.'; pc.append(n);
   } else if (panel === 'matiere') {
     pc.append(chips(MATS, Lt.mat, i => Lt.mat = i));
-    const am = slider('Amorce', 0, 100, Math.round((Lt.am || 0) * 100), pct, x => Lt.am = x / 100); am.querySelector('input').addEventListener('change', () => { if (Lt.am > 0) audience('amorce'); }); pc.append(am);
+    const am = slider('Amorce', 0, 100, Math.round((Lt.am || 0) * 100), pct, x => { Lt.am = x / 100; Lt.amAuto = false; }); am.querySelector('input').addEventListener('change', () => { if (Lt.am > 0) audience('amorce'); }); pc.append(am);
     const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Béton : la composition prend le grain d\'un voile banché. Eau : le bas devient un plan d\'eau qui la reflète. Amorce : le début d\'une pellicule voilé par la lumière, grain, chaleur et une lueur qui entre par le bord ; elle se pose sur la matière choisie.'; pc.append(n);
   } else if (panel === 'format') {
     pc.append(chips(RATIOS.map(r => r[0]), RATIOS.findIndex(r => r[0] === S.ratio), i => { snapshot(); S.ratio = RATIOS[i][0]; recover(); layout(); }));
@@ -1101,9 +1101,10 @@ function drawPanel(area) {
     if (FAV.length) pc.append(row);
     const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Un favori garde la lumière, le rythme et le style de chaque calque (modes, masques, mouvements, couleurs). Il s\'applique ensuite à n\'importe quelles images.' + (favMem ? ' Ici, ils restent le temps de la session.' : ''); pc.append(n);
   } else if (panel === 'pli' && L) {
-    pc.append(chips(['Aucun', 'Vertical', 'Horizontal'], L.pli || 0, i => { L.pli = i; if (i) audience('pli', { sens: i === 1 ? 'vertical' : 'horizontal' }); drawArea(); }, true));
+    pc.addEventListener('input', () => { L.pliAuto = false; });
+    pc.append(chips(['Aucun', 'Vertical', 'Horizontal'], L.pli || 0, i => { L.pli = i; L.pliAuto = false; if (i) audience('pli', { sens: i === 1 ? 'vertical' : 'horizontal' }); drawArea(); }, true));
     if (L.pli) {
-      pc.append(chips(L.pli === 1 ? ['Garder la gauche', 'Garder la droite'] : ['Garder le haut', 'Garder le bas'], L.pliSide ? 1 : 0, i => L.pliSide = i));
+      pc.append(chips(L.pli === 1 ? ['Garder la gauche', 'Garder la droite'] : ['Garder le haut', 'Garder le bas'], L.pliSide ? 1 : 0, i => { L.pliSide = i; L.pliAuto = false; }));
       pc.append(slider('Axe', 10, 90, Math.round((L.pliAx ?? .5) * 100), pct, x => L.pliAx = x / 100), slider('Couture', 0, 100, Math.round((L.pliSeam ?? .3) * 100), pct, x => L.pliSeam = x / 100));
     }
     const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Le calque se replie sur lui-même le long d\'un axe, comme une feuille ou un coffrage. Couture : de la jointure nette au fondu.'; pc.append(n);
@@ -1400,6 +1401,8 @@ function abstractComp(quiet) {
   const order = vids.map(m => m.id); for (let k = 0; order.length < n; k++) order.push((imgs.length ? imgs[k % imgs.length] : vids[k % vids.length]).id);
   order.sort(() => Math.random() - .5);
   const keep = new Map(S.layers.map(l => [l.mid, l])), draws = S.layers.filter(l => kindOf(l) === 'draw');
+  /* ce qui a été posé à la main sur un média (pli, mouvement) le suit dans chaque tirage, même s'il a manqué un tirage */
+  const hand = new Map(); for (const l of [...(absBase ? JSON.parse(absBase).layers : []), ...S.layers]) { const h = hand.get(l.mid) || {}; if (l.pli && !l.pliAuto) h.pli = l; if (l.fx && !l.fxAuto) h.fx = l; hand.set(l.mid, h); }
   const layers = [];
   for (let k = 0; k < n; k++) {
     const mid = order[k]; const old = keep.get(mid);
@@ -1410,10 +1413,10 @@ function abstractComp(quiet) {
       x: R(-.08, .08), y: R(-.08, .08),
       mode: base ? 0 : wpick([[5, 3], [2, 2], [8, 2.2], [9, 2], [4, 1.2], [1, 1], [16, 1.2], [17, .7], [10, 1], [12, .35], [13, .25], [11, .4], [14, .15], [15, .15]]),
       op: base ? 1 : R(.45, 1),
-      mask: base ? 0 : wpick([[0, 2.2], [6, 2], [5, 2], [3, 1], [4, 1], [7, .35], [9, 1], [10, .8], [2, .6]]),
+      mask: base ? 0 : wpick([[0, 2.2], [6, 2], [5, 2], [3, 1], [4, 1], [7, .35], [9, 1], [10, .8], [2, .6], [1, .9], ...(media.get(mid)?.kind === 'vid' ? [[11, 1.1]] : [])]),
       msoft: R(.45, .95), mang: Math.random() < .5 ? 0 : pick([Math.PI / 2, R(0, Math.PI)]), minv: Math.random() < .2,
-      ...(old && old.fx && !old.fxAuto ? { fx: old.fx, fxAng: old.fxAng, fxAmp: old.fxAmp, fxN: old.fxN, fxDecay: old.fxDecay, fxRate: old.fxRate, fxAnim: old.fxAnim, fxDark: old.fxDark } : !base && Math.random() < .22 ? { fxAuto: true, fxDark: autoDark({ mid }), fx: wpick([[2, .45], [1, .35], [3, .2]]), fxAng: pick([0, Math.PI / 2, Math.PI, R(0, Math.PI * 2)]), fxAmp: R(.06, .2), fxN: Math.round(R(3, 6)), fxDecay: R(.55, .82), fxRate: R(.1, .3), fxAnim: R(.15, .6) } : {}),
-      ...(old && old.pli ? { pli: old.pli, pliAx: old.pliAx, pliSide: old.pliSide, pliSeam: old.pliSeam } : {}),
+      ...(hand.get(mid)?.fx ? (f => ({ fx: f.fx, fxAng: f.fxAng, fxAmp: f.fxAmp, fxN: f.fxN, fxDecay: f.fxDecay, fxRate: f.fxRate, fxAnim: f.fxAnim, fxDark: f.fxDark }))(hand.get(mid).fx) : !base && Math.random() < .22 ? { fxAuto: true, fxDark: autoDark({ mid }), fx: wpick([[2, .45], [1, .35], [3, .2]]), fxAng: pick([0, Math.PI / 2, Math.PI, R(0, Math.PI * 2)]), fxAmp: R(.06, .2), fxN: Math.round(R(3, 6)), fxDecay: R(.55, .82), fxRate: R(.1, .3), fxAnim: R(.15, .6) } : {}),
+      ...(hand.get(mid)?.pli ? (f => ({ pli: f.pli, pliAx: f.pliAx, pliSide: f.pliSide, pliSeam: f.pliSeam }))(hand.get(mid).pli) : Math.random() < .14 ? { pliAuto: true, pli: wpick([[1, 2], [2, 1]]), pliAx: R(.35, .65), pliSide: Math.random() < .5 ? 0 : 1, pliSeam: R(.08, .6) } : {}),
       adj: [R(-.12, .1), R(-.05, .25), R(-.5, 0), R(-.35, .45)], speed: old ? old.speed : 1, frozen: false, t0: old?.t0 ?? 0, t1: old?.t1 ?? null, fade: old?.fade ?? .5, loop: old ? old.loop !== false : true
     });
     layers.push(L);
@@ -1427,6 +1430,7 @@ function abstractComp(quiet) {
     shade: atm === 3 ? R(.1, .35) : R(.25, .68), haze: atm === 1 ? R(.4, .85) : R(.05, .6), grain: R(.2, .6),
     mat: wpick([[0, 3], [1, 1.2], [2, 1]])
   });
+  if (!(Lt.am > 0 && !Lt.amAuto)) { Lt.am = Math.random() < .3 ? R(.25, .8) : 0; Lt.amAuto = Lt.am > 0; }
   };
   for (let tr = 0; tr < 8; tr++) { build(); const m = meanLuma(); if (m > .13 && m < .85) break; }
   if (sel && sel !== 'light' && !selL()) sel = null;
@@ -1826,11 +1830,11 @@ let tt0; function toast(m) { const t = $('#toast'); t.textContent = m; t.classLi
 function hideHint() { $('#hint').classList.remove('on'); }
 
 /* ───────── départ ───────── */
-const NEWS_V = 'n8.2';
+const NEWS_V = 'n8.3';
 function showNews() {
   const items = [
     ...(PAGES && !standalone() ? [['Installer l\'app', 'Atelier Ando sur ton écran d\'accueil, avec son icône, en plein écran, même hors connexion.', () => { closeSheet(); installApp(); }]] : []),
-    ['Pli et Amorce', 'Pli : un calque se replie sur lui-même le long d\'un axe (touche un calque, puis « Pli »). Amorce : grain, chaleur et lumière qui fuit d\'une pellicule (outil « Matière »).', () => { closeSheet(); const L = S.layers.find(l => kindOf(l) !== 'draw'); if (L) { select(L.id); openPanel('pli'); } else { select(null); openPanel('matiere'); } }],
+    ['Pli et Amorce', 'Pli : un calque se replie sur lui-même le long d\'un axe (touche un calque, puis « Pli »). Amorce : grain, chaleur et lumière qui fuit d\'une pellicule (outil « Matière »). La composition abstraite peut maintenant tout tirer, Pli et Amorce compris.', () => { closeSheet(); const L = S.layers.find(l => kindOf(l) !== 'draw'); if (L) { select(L.id); openPanel('pli'); } else { select(null); openPanel('matiere'); } }],
     ['Compos', 'Tes compositions s\'enregistrent seules et reviennent quand tu rouvres l\'app. Outil « Compos » : les retrouver, les nommer, en commencer une nouvelle. Chaque « tenir » y est gardé.', () => { closeSheet(); select(null); openPanel('compos'); }],
     ...(PAGES ? [['Partager vers Atelier Ando', 'Depuis Google Photos ou la galerie : Partager, puis Atelier Ando. La photo ou la vidéo arrive dans ton montage. Un appui long sur l\'icône ouvre aussi une nouvelle composition, la composition abstraite ou tes compos.', null]] : []),
     ['Composition abstraite', 'Elle ne puise plus que dans les images et vidéos de ton montage : une image supprimée ne revient plus.', () => { closeSheet(); select(null); }],
