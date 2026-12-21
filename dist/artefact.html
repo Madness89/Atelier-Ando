@@ -150,6 +150,7 @@ uniform sampler2D uPrev,uTex;
 uniform vec2 uRes,uC; uniform float uA,uS,uR,uFA,uFlip,uOp,uSoft,uInv,uMang;
 uniform vec4 uCrop,uAdj; uniform int uMode,uMask,uFx,uFxN,uOut,uFxDark,uSil; uniform sampler2D uBg;
 uniform sampler2D uCur,uTr; uniform vec2 uFxDir; uniform float uFxAmp,uFxDecay,uFxT,uFxAnim;
+uniform int uPli; uniform float uPliAx,uPliSide,uPliSeam;
 out vec4 o;
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
 vec3 clipC(vec3 c){float l=lum(c),n=min(min(c.r,c.g),c.b),x=max(max(c.r,c.g),c.b);if(n<0.)c=l+(c-l)*l/max(l-n,1e-4);if(x>1.)c=l+(c-l)*(1.-l)/max(x-l,1e-4);return c;}
@@ -174,6 +175,9 @@ vec3 blend(vec3 a,vec3 b,int m){
  if(m==17)return setL(a,lum(b));
  return b;}
 mat2 rot(float t){float c=cos(t),s=sin(t);return mat2(c,s,-s,c);}
+/* Pli : une moitié du calque se replie sur l'autre le long d'un axe (un seul pli, jamais de kaléidoscope) */
+float pliA(){return uPli==2?1.-uPliAx:uPliAx;}
+float fold(float k){float a=pliA(),sd=uPli==2?1.-uPliSide:uPliSide;if(sd<.5?k>a:k<a)k=2.*a-k;k=abs(k);return 1.-abs(1.-k);}
 float msk(vec2 f,float l){
  vec2 m=(f-.5)*vec2(uFA,1.);vec2 r=rot(-uMang)*m;
  float w=.015+uSoft*.4,v=1.;
@@ -197,7 +201,11 @@ void sampleL(vec2 q,out vec3 t,out float a){
  float cov=smoothstep(0.,px,e.x)*smoothstep(0.,px,e.y);
  if(cov<=0.){t=vec3(0.);a=0.;return;}
  vec2 fu=f;if(uFlip>.5)fu.x=1.-fu.x;
- vec4 tt=texture(uTex,mix(uCrop.xy,uCrop.zw,clamp(fu,0.,1.)));t=tt.a>.002?tt.rgb/tt.a:vec3(0.);
+ float k0=uPli==1?fu.x:fu.y,sw=0.,pw=.004+uPliSeam*.1;
+ if(uPli>0){sw=(1.-smoothstep(0.,pw,abs(k0-pliA())))*step(.001,uPliSeam);if(uPli==1)fu.x=fold(k0);else fu.y=fold(k0);}
+ vec4 tt=texture(uTex,mix(uCrop.xy,uCrop.zw,clamp(fu,0.,1.)));
+ if(sw>0.){vec4 acc=tt;for(int j=0;j<4;j++){float kk=fold(k0+(float(j)-1.5)*pw*.7);vec2 fj=fu;if(uPli==1)fj.x=kk;else fj.y=kk;acc+=texture(uTex,mix(uCrop.xy,uCrop.zw,clamp(fj,0.,1.)));}tt=mix(tt,acc/5.,sw);}
+ t=tt.a>.002?tt.rgb/tt.a:vec3(0.);
  t*=exp2(uAdj.x);t=(t-.5)*(1.+uAdj.y)+.5;t=mix(vec3(lum(t)),t,1.+uAdj.z);t*=vec3(1.+uAdj.w*.14,1.+uAdj.w*.02,1.-uAdj.w*.14);t=clamp(t,0.,1.);
  a=cov*msk(f,lum(t))*tt.a;
  if(uSil==1){vec2 tc=mix(uCrop.xy,uCrop.zw,clamp(fu,0.,1.)),dp=vec2(1.6/256.,1.6/320.);float d=0.;
@@ -237,7 +245,7 @@ void main(){vec2 uv=gl_FragCoord.xy/uRes;vec4 c=texture(uCur,uv),p=texture(uPrev
 const FS_FINAL = `#version 300 es
 precision highp float;
 uniform sampler2D uComp,uSnap;
-uniform vec2 uRes,uLp; uniform float uA,uFade,uTime,uLs,uLsoft,uLint,uShade,uHour,uHaze,uGrain;
+uniform vec2 uRes,uLp; uniform float uA,uFade,uTime,uLs,uLsoft,uLint,uShade,uHour,uHaze,uGrain,uAm;
 uniform int uShape,uAtm,uMat;
 out vec4 o;
 float K,E;
@@ -320,6 +328,21 @@ void main(){
   vec2 pp=p/vec2(.6,.3)+.5;vec2 gq=fract(pp);float j=min(min(gq.x,1.-gq.x)*.6,min(gq.y,1.-gq.y)*.3);col*=1.-.06*(1.-smoothstep(0.,.003,j));
   vec2 hv=vec2(fract(pp.x*3.),fract(pp.y*2.));float hd=length((hv-.5)*vec2(.2,.15));col*=1.-.12*(1.-smoothstep(.005,.012,hd));col*=1.+.05*smoothstep(.012,.009,hd)*smoothstep(.006,.009,hd);}
  float v=length(p/max(uA,1.));col*=1.-.3*v*v;
+ /* Amorce : le début d'une pellicule, voilé par la lumière. Chaleur et noirs levés, halo autour des clairs,
+    fuite de lumière qui entre par un bord et dérive lentement, grain d'argent. Teinte ambrée : le seul accent chaud. */
+ if(uAm>0.){
+  vec3 amb2=vec3(1.,.56,.26);
+  col=mix(col,col*vec3(1.05,1.,.88)+vec3(.03,.02,.012),uAm*.85);
+  vec3 hal=vec3(0.);float wl=(.01+uLsoft*.085)*uLs;bool lon=uShape!=6&&uLint>0.;for(int i=0;i<8;i++){float a=float(i)*.785+.39;vec2 u2=clamp(uv+vec2(cos(a)/uA,sin(a))*(.008+.006*float(i&1)),0.,1.);float mq=lon?pmask((u2-uLp)*vec2(uA,1.),wl):0.;hal+=max(texture(uComp,u2).rgb*(.55+.85*mq*uLint)-.58,0.);}
+  col+=hal/8.*amb2*vec3(1.,.7,.5)*1.6*uAm;
+  float t=uTime*.045,y0=.32*sin(t*1.3)+.12*sin(t*3.1+1.),side=sin(t*.37)>-.35?-1.:1.;
+  vec2 src=vec2(side*(uA*.5+.04),y0),dl=(p-src)/vec2(.3,.85);float dd=dot(dl,dl);
+  float lk=exp(-dd*1.7)*(.7+.3*fbm(p*vec2(1.2,3.)+vec2(t,-t)))*(.8+.2*sin(t*2.3));
+  vec3 lc=mix(vec3(1.,.4,.17),vec3(1.,.72,.38),smoothstep(.1,1.2,dd));
+  col=1.-(1.-col)*(1.-clamp(lc*lk*uAm*.78,0.,1.));
+  col*=1.-.16*uAm*v*v;
+  vec2 gp=gl_FragCoord.xy+fract(uTime*5.1)*vec2(71.,113.);vec3 gn=vec3(h21(gp),h21(gp+17.),h21(gp+41.))-.5;
+  col+=mix(vec3(gn.x),gn,.3)*uAm*.085*(1.-.45*lum(col));}
  col+=(h21(gl_FragCoord.xy+fract(uTime*7.3)*vec2(97.,31.))-.5)*uGrain*.1;
  col=mix(col,.8+.2*(1.-exp(-(col-.8)*5.)),step(vec3(.8),col));
  col=mix(clamp(col,0.,1.),texture(uSnap,uv).rgb,uFade);
@@ -344,6 +367,7 @@ const MATS = ['Nue', 'Béton', 'Eau'];
 const RATIOS = [['4:5', .8], ['1:1', 1], ['9:16', 9 / 16], ['3:4', .75], ['16:9', 16 / 9]];
 const SPEEDS = [.25, .5, 1, 1.5, 2];
 const IC = {
+  pli: '<path d="M12 4v16"/><path d="M12 4L5 7v13l7-3"/><path d="M12 4l7 3v13l-7-3" opacity=".45"/>',
   compos: '<rect x="4" y="8" width="12" height="12"/><path d="M8 8V4h12v12h-4" opacity=".5"/>',
   tenir: '<path d="M12 3v18"/><path d="M7.5 8v8M16.5 8v8" opacity=".45"/>',
   melange: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
@@ -380,7 +404,7 @@ const IC = {
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 
 /* ───────── état ───────── */
-const S = { ratio: '4:5', layers: [], moments: [], light: { x: .34, y: .6, shape: 1, size: .62, soft: .45, int: .85, hour: .8, shade: .42, atm: 0, mat: 0, haze: .35, grain: .35 } };
+const S = { ratio: '4:5', layers: [], moments: [], light: { x: .34, y: .6, shape: 1, size: .62, soft: .45, int: .85, hour: .8, shade: .42, atm: 0, mat: 0, haze: .35, grain: .35, am: 0 } };
 const media = new Map();
 S.len = 15; S.rhythm = { k: 1, every: 0 };
 const FAVK = 'atelier-ando-favoris'; let FAV = [], favMem = false; try { const v = JSON.parse(localStorage.getItem(FAVK) || '[]'); FAV = Array.isArray(v) ? v.filter(f => f && typeof f.name === 'string' && Array.isArray(f.styles) && f.light && typeof f.light === 'object') : []; } catch { favMem = true; }
@@ -698,7 +722,7 @@ function coverS(L) {
 }
 function fitS(L) { return Math.min(1, aspect() / frameAsp(L)) * .92; }
 function newLayer(mid, o = {}) {
-  const L = Object.assign({ id: 'l' + nid++, mid, x: 0, y: 0, s: 1, r: 0, flip: false, cover: true, cm: 1, mode: 0, op: 1, mask: 0, msoft: .5, mang: 0, minv: false, crop: 'orig', adj: [0, 0, 0, 0], speed: 1, frozen: false, t0: 0, t1: null, fade: .5, loop: true, fx: 0, fxAng: 0, fxAmp: .15, fxN: 5, fxDecay: .72, fxRate: .15, fxAnim: .4 }, o);
+  const L = Object.assign({ id: 'l' + nid++, mid, x: 0, y: 0, s: 1, r: 0, flip: false, cover: true, cm: 1, mode: 0, op: 1, mask: 0, msoft: .5, mang: 0, minv: false, crop: 'orig', adj: [0, 0, 0, 0], speed: 1, frozen: false, t0: 0, t1: null, fade: .5, loop: true, fx: 0, fxAng: 0, fxAmp: .15, fxN: 5, fxDecay: .72, fxRate: .15, fxAnim: .4, pli: 0, pliAx: .5, pliSide: 0, pliSeam: .3 }, o);
   if (L.cover) L.s = coverS(L) * L.cm; return L;
 }
 function recover() { for (const L of S.layers) if (L.cover) L.s = coverS(L) * L.cm; }
@@ -761,6 +785,7 @@ function layerPass(L, i, srcT, fb, w, h, ov, out) {
   const bge = L.mask === 11 && md.kind === 'vid' ? BG.get(L.id) : null;
   gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, bge ? bge.a.t : DUMMY); i1(PL, 'uBg', 4); i1(PL, 'uSil', bge ? 1 : 0);
   i1(PL, 'uFx', fx); i1(PL, 'uFxDark', L.fxDark ? 1 : 0); i1(PL, 'uFxN', L.fxN || 5); i1(PL, 'uOut', out ? 1 : 0); f2(PL, 'uFxDir', dx, dy); f1(PL, 'uFxAmp', (L.fxAmp || 0) * (1 + .8 * RY.p)); f1(PL, 'uFxDecay', L.fxDecay ?? .72); f1(PL, 'uFxT', ft); f1(PL, 'uFxAnim', L.fxAnim || 0);
+  i1(PL, 'uPli', L.pli || 0); f1(PL, 'uPliAx', L.pliAx ?? .5); f1(PL, 'uPliSide', L.pliSide ? 1 : 0); f1(PL, 'uPliSeam', L.pliSeam ?? .3);
   if (out) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
   gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
 }
@@ -808,7 +833,7 @@ function finish(comp, fb, w, h, fd, tm, snapT) {
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, snapT ? snapT.t : comp.t); i1(PF, 'uSnap', 1);
   f2(PF, 'uRes', w, h); f1(PF, 'uA', aspect()); f1(PF, 'uFade', snapT ? fd : 0); f1(PF, 'uTime', tm);
   f2(PF, 'uLp', Lt.x, Lt.y); f1(PF, 'uLs', Lt.size * (1 + .06 * RY.p)); f1(PF, 'uLsoft', Lt.soft); f1(PF, 'uLint', Lt.int * (1 + .45 * RY.p)); f1(PF, 'uShade', Lt.shade * (1 - .25 * RY.p));
-  f1(PF, 'uHour', Lt.hour); f1(PF, 'uHaze', Math.min(1, Lt.haze + .25 * RY.l)); f1(PF, 'uGrain', Lt.grain);
+  f1(PF, 'uHour', Lt.hour); f1(PF, 'uHaze', Math.min(1, Lt.haze + .25 * RY.l)); f1(PF, 'uGrain', Lt.grain); f1(PF, 'uAm', Lt.am || 0);
   i1(PF, 'uShape', Lt.shape); i1(PF, 'uAtm', Lt.atm); i1(PF, 'uMat', Lt.mat);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
@@ -881,7 +906,7 @@ function commit(keepAbs) {
 }
 function restore(js) {
   snapshotShown(); const o = JSON.parse(js); absBase = null; absManual = false; momCur = null; momSel = null;
-  S.ratio = o.ratio; S.layers = o.layers; S.moments = o.moments || []; Object.assign(S.light, o.light); S.len = o.len ?? 15; if (o.rhythm) S.rhythm = o.rhythm;
+  S.ratio = o.ratio; S.layers = o.layers; S.moments = o.moments || []; Object.assign(S.light, { am: 0 }, o.light); S.len = o.len ?? 15; if (o.rhythm) S.rhythm = o.rhythm;
   for (const L of S.layers) { const md = media.get(L.mid); if (md) md.gone = false; if (md?.kind === 'draw' && md.sig !== sigOf(L)) renderDraw(L); }
   if (sel && sel !== 'light' && !selL()) sel = null;
   layout(); syncVideos(); drawStrip(); drawArea();
@@ -919,8 +944,8 @@ function drawArea() {
   const L = selL();
   if (L) {
     const md = media.get(L.mid), vid = md && md.kind === 'vid', drw = md && md.kind === 'draw';
-    if (drw) tl.append(toolBtn('pinceau', 'Pastel', () => openPanel('pinceau')), toolBtn('dessiner', 'Dessiner', () => { drawOn = !drawOn; toast(drawOn ? 'Le doigt dessine' : 'Le doigt déplace le dessin'); drawArea(); updOv(); }, drawOn), toolBtn('melange', 'Mélange', () => openPanel('melange')), toolBtn('mouvement', 'Mouvement', () => openPanel('mouvement')), toolBtn('masque', 'Masque', () => openPanel('masque')), toolBtn('temps', 'Temps', () => openPanel('temps')));
-    else tl.append(toolBtn('melange', 'Mélange', () => openPanel('melange')), toolBtn('mouvement', 'Mouvement', () => openPanel('mouvement')), toolBtn('masque', 'Masque', () => openPanel('masque')), toolBtn('decouper', 'Découper', () => openPanel('decouper')), toolBtn('temps', 'Temps', () => openPanel('temps')), toolBtn('couleur', 'Couleur', () => openPanel('couleur')));
+    if (drw) tl.append(toolBtn('pinceau', 'Pastel', () => openPanel('pinceau')), toolBtn('dessiner', 'Dessiner', () => { drawOn = !drawOn; toast(drawOn ? 'Le doigt dessine' : 'Le doigt déplace le dessin'); drawArea(); updOv(); }, drawOn), toolBtn('melange', 'Mélange', () => openPanel('melange')), toolBtn('mouvement', 'Mouvement', () => openPanel('mouvement')), toolBtn('masque', 'Masque', () => openPanel('masque')), toolBtn('pli', 'Pli', () => openPanel('pli')), toolBtn('temps', 'Temps', () => openPanel('temps')));
+    else tl.append(toolBtn('melange', 'Mélange', () => openPanel('melange')), toolBtn('mouvement', 'Mouvement', () => openPanel('mouvement')), toolBtn('masque', 'Masque', () => openPanel('masque')), toolBtn('decouper', 'Découper', () => openPanel('decouper')), toolBtn('pli', 'Pli', () => openPanel('pli')), toolBtn('temps', 'Temps', () => openPanel('temps')), toolBtn('couleur', 'Couleur', () => openPanel('couleur')));
     if (vid) tl.append(toolBtn('son', 'Son', () => openPanel('son')), toolBtn('vitesse', 'Vitesse', () => openPanel('vitesse')), toolBtn('gel', L.frozen ? 'Reprendre' : 'Gel', () => { L.frozen = !L.frozen; syncVideos(); commit(); drawArea(); }, L.frozen));
     tl.append(toolBtn('avant', 'Avant', () => move(1)), toolBtn('arriere', 'Arrière', () => move(-1)), ...(drw ? [] : [toolBtn('retourner', 'Retourner', flip)]), toolBtn('dupliquer', 'Dupliquer', duplicate), ...(drw ? [] : [toolBtn('remplacer', 'Remplacer', () => { replaceId = L.id; pickFile(ALLF); })]), toolBtn('supprimer', 'Supprimer', remove));
   } else {
@@ -937,7 +962,7 @@ function drawArea() {
 }
 function openPanel(k) { panel = k; drawArea(); }
 function closePanel() { panel = null; thumbTok++; commit(); drawStrip(); drawArea(); }
-const TITLES = { melange: 'Mélange', masque: 'Masque', decouper: 'Découper', couleur: 'Couleur', vitesse: 'Vitesse', forme: 'Forme de la lumière', lumiere: 'Lumière', ambiance: 'Ambiance', matiere: 'Matière', format: 'Format', chemin: 'Chemin', temps: 'Temps', son: 'Son', pinceau: 'Pastel', mouvement: 'Mouvement', favoris: 'Favoris', compos: 'Compos' };
+const TITLES = { melange: 'Mélange', masque: 'Masque', decouper: 'Découper', couleur: 'Couleur', vitesse: 'Vitesse', forme: 'Forme de la lumière', lumiere: 'Lumière', ambiance: 'Ambiance', matiere: 'Matière', format: 'Format', chemin: 'Chemin', temps: 'Temps', son: 'Son', pinceau: 'Pastel', mouvement: 'Mouvement', favoris: 'Favoris', compos: 'Compos', pli: 'Pli' };
 function slider(label, min, max, val, fmt, on) {
   const d = document.createElement('label'); d.className = 'sl';
   d.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" value="${val}"><output>${fmt(val)}</output>`;
@@ -990,7 +1015,8 @@ function drawPanel(area) {
     const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Nue rend la fusion telle quelle ; la lumière reste par-dessus.'; pc.append(n);
   } else if (panel === 'matiere') {
     pc.append(chips(MATS, Lt.mat, i => Lt.mat = i));
-    const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Béton : la composition prend le grain d\'un voile banché. Eau : le bas devient un plan d\'eau qui la reflète.'; pc.append(n);
+    const am = slider('Amorce', 0, 100, Math.round((Lt.am || 0) * 100), pct, x => Lt.am = x / 100); am.querySelector('input').addEventListener('change', () => { if (Lt.am > 0) audience('amorce'); }); pc.append(am);
+    const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Béton : la composition prend le grain d\'un voile banché. Eau : le bas devient un plan d\'eau qui la reflète. Amorce : le début d\'une pellicule voilé par la lumière, grain, chaleur et une lueur qui entre par le bord ; elle se pose sur la matière choisie.'; pc.append(n);
   } else if (panel === 'format') {
     pc.append(chips(RATIOS.map(r => r[0]), RATIOS.findIndex(r => r[0] === S.ratio), i => { snapshot(); S.ratio = RATIOS[i][0]; recover(); layout(); }));
   } else if (panel === 'chemin') {
@@ -1057,7 +1083,7 @@ function drawPanel(area) {
     f.querySelector('button').onclick = () => {
       const name = f.querySelector('input').value.trim() || ('Favori ' + (FAV.length + 1));
       let th = ''; try { const c = document.createElement('canvas'); c.width = 48; c.height = Math.round(48 / aspect()); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); th = c.toDataURL('image/jpeg', .7); } catch {}
-      const styles = S.layers.filter(L => kindOf(L) !== 'draw').map(L => ({ mode: L.mode, op: L.op, mask: L.mask, msoft: L.msoft, mang: L.mang, minv: L.minv, adj: [...L.adj], flip: L.flip, fx: L.fx || 0, fxAng: L.fxAng, fxAmp: L.fxAmp, fxN: L.fxN, fxDecay: L.fxDecay, fxRate: L.fxRate, fxAnim: L.fxAnim, fxDark: L.fxDark }));
+      const styles = S.layers.filter(L => kindOf(L) !== 'draw').map(L => ({ mode: L.mode, op: L.op, mask: L.mask, msoft: L.msoft, mang: L.mang, minv: L.minv, adj: [...L.adj], flip: L.flip, fx: L.fx || 0, fxAng: L.fxAng, fxAmp: L.fxAmp, fxN: L.fxN, fxDecay: L.fxDecay, fxRate: L.fxRate, fxAnim: L.fxAnim, fxDark: L.fxDark, pli: L.pli || 0, pliAx: L.pliAx ?? .5, pliSide: L.pliSide || 0, pliSeam: L.pliSeam ?? .3 }));
       FAV.unshift({ name, th, light: { ...S.light }, rhythm: { ...S.rhythm }, ratio: S.ratio, styles }); FAV = FAV.slice(0, 24); favSave(); toast('Favori gardé'); audience('favori'); drawArea();
     };
     pc.append(f);
@@ -1072,6 +1098,13 @@ function drawPanel(area) {
     });
     if (FAV.length) pc.append(row);
     const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Un favori garde la lumière, le rythme et le style de chaque calque (modes, masques, mouvements, couleurs). Il s\'applique ensuite à n\'importe quelles images.' + (favMem ? ' Ici, ils restent le temps de la session.' : ''); pc.append(n);
+  } else if (panel === 'pli' && L) {
+    pc.append(chips(['Aucun', 'Vertical', 'Horizontal'], L.pli || 0, i => { L.pli = i; if (i) audience('pli', { sens: i === 1 ? 'vertical' : 'horizontal' }); drawArea(); }, true));
+    if (L.pli) {
+      pc.append(chips(L.pli === 1 ? ['Garder la gauche', 'Garder la droite'] : ['Garder le haut', 'Garder le bas'], L.pliSide ? 1 : 0, i => L.pliSide = i));
+      pc.append(slider('Axe', 10, 90, Math.round((L.pliAx ?? .5) * 100), pct, x => L.pliAx = x / 100), slider('Couture', 0, 100, Math.round((L.pliSeam ?? .3) * 100), pct, x => L.pliSeam = x / 100));
+    }
+    const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Le calque se replie sur lui-même le long d\'un axe, comme une feuille ou un coffrage. Couture : de la jointure nette au fondu.'; pc.append(n);
   } else if (panel === 'compos') {
     const f = document.createElement('div'); f.className = 'fav';
     f.innerHTML = '<input type="text" maxlength="32" placeholder="Nom de la compo" aria-label="Nom de la compo"><button>Enregistrer</button>';
@@ -1378,6 +1411,7 @@ function abstractComp(quiet) {
       mask: base ? 0 : wpick([[0, 2.2], [6, 2], [5, 2], [3, 1], [4, 1], [7, .35], [9, 1], [10, .8], [2, .6]]),
       msoft: R(.45, .95), mang: Math.random() < .5 ? 0 : pick([Math.PI / 2, R(0, Math.PI)]), minv: Math.random() < .2,
       ...(old && old.fx && !old.fxAuto ? { fx: old.fx, fxAng: old.fxAng, fxAmp: old.fxAmp, fxN: old.fxN, fxDecay: old.fxDecay, fxRate: old.fxRate, fxAnim: old.fxAnim, fxDark: old.fxDark } : !base && Math.random() < .22 ? { fxAuto: true, fxDark: autoDark({ mid }), fx: wpick([[2, .45], [1, .35], [3, .2]]), fxAng: pick([0, Math.PI / 2, Math.PI, R(0, Math.PI * 2)]), fxAmp: R(.06, .2), fxN: Math.round(R(3, 6)), fxDecay: R(.55, .82), fxRate: R(.1, .3), fxAnim: R(.15, .6) } : {}),
+      ...(old && old.pli ? { pli: old.pli, pliAx: old.pliAx, pliSide: old.pliSide, pliSeam: old.pliSeam } : {}),
       adj: [R(-.12, .1), R(-.05, .25), R(-.5, 0), R(-.35, .45)], speed: old ? old.speed : 1, frozen: false, t0: old?.t0 ?? 0, t1: old?.t1 ?? null, fade: old?.fade ?? .5, loop: old ? old.loop !== false : true
     });
     layers.push(L);
@@ -1790,10 +1824,11 @@ let tt0; function toast(m) { const t = $('#toast'); t.textContent = m; t.classLi
 function hideHint() { $('#hint').classList.remove('on'); }
 
 /* ───────── départ ───────── */
-const NEWS_V = 'n8';
+const NEWS_V = 'n8.2';
 function showNews() {
   const items = [
     ...(PAGES && !standalone() ? [['Installer l\'app', 'Atelier Ando sur ton écran d\'accueil, avec son icône, en plein écran, même hors connexion.', () => { closeSheet(); installApp(); }]] : []),
+    ['Pli et Amorce', 'Pli : un calque se replie sur lui-même le long d\'un axe (touche un calque, puis « Pli »). Amorce : grain, chaleur et lumière qui fuit d\'une pellicule (outil « Matière »).', () => { closeSheet(); const L = S.layers.find(l => kindOf(l) !== 'draw'); if (L) { select(L.id); openPanel('pli'); } else { select(null); openPanel('matiere'); } }],
     ['Compos', 'Tes compositions s\'enregistrent seules et reviennent quand tu rouvres l\'app. Outil « Compos » : les retrouver, les nommer, en commencer une nouvelle. Chaque « tenir » y est gardé.', () => { closeSheet(); select(null); openPanel('compos'); }],
     ...(PAGES ? [['Partager vers Atelier Ando', 'Depuis Google Photos ou la galerie : Partager, puis Atelier Ando. La photo ou la vidéo arrive dans ton montage. Un appui long sur l\'icône ouvre aussi une nouvelle composition, la composition abstraite ou tes compos.', null]] : []),
     ['Composition abstraite', 'Elle ne puise plus que dans les images et vidéos de ton montage : une image supprimée ne revient plus.', () => { closeSheet(); select(null); }],
