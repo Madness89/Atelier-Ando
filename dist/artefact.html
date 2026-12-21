@@ -1449,6 +1449,58 @@ async function exportVid() {
   try { wake = await navigator.wakeLock?.request('screen'); } catch { wake = null; }
   mr.start(1000);
 }
+/* Chrome writes each track's length in milliseconds inside a 30 000 or 48 000 time scale: a 90 s film then "lasts" 3 s
+   for Google Photos. The real lengths are read back from the fragments and written into the header; the images and the
+   sound are not touched, only a few bytes at the start of the file. */
+async function fixMp4(b) {
+  const top = [];
+  for (let o = 0; o + 8 <= b.size;) {
+    const d = new DataView(await b.slice(o, o + 16).arrayBuffer()); let s = d.getUint32(0), h = 8;
+    const t = String.fromCharCode(d.getUint8(4), d.getUint8(5), d.getUint8(6), d.getUint8(7));
+    if (s === 1) { s = d.getUint32(8) * 2 ** 32 + d.getUint32(12); h = 16; } else if (s === 0) s = b.size - o;
+    if (s < 8) break; top.push({ o, s, h, t }); o += s;
+  }
+  const mv = top.find(x => x.t === 'moov'); if (!mv || mv.s > 4e6) return b;
+  const end = mv.o + mv.s, head = new Uint8Array(await b.slice(0, end).arrayBuffer()), D = new DataView(head.buffer);
+  const kids = (u, V, o, e) => { const a = []; while (o + 8 <= e) { let s = V.getUint32(o), h = 8; if (s === 1) { s = V.getUint32(o + 8) * 2 ** 32 + V.getUint32(o + 12); h = 16; } if (s < 8) break; a.push({ o, s, h, t: String.fromCharCode(u[o + 4], u[o + 5], u[o + 6], u[o + 7]) }); o += s; } return a; };
+  const inside = (u, V, x) => kids(u, V, x.o + x.h, x.o + x.s), one = (a, t) => a.find(x => x.t === t);
+  const put = (o, v, big) => { v = Math.max(0, Math.round(v)); if (big) { D.setUint32(o, Math.floor(v / 2 ** 32)); D.setUint32(o + 4, v >>> 0); } else D.setUint32(o, Math.min(v, 0xffffffff)); };
+  const M = inside(head, D, mv), mvhd = one(M, 'mvhd'); if (!mvhd) return b;
+  const mts = D.getUint32(mvhd.o + (head[mvhd.o + 8] ? 28 : 20)), tracks = new Map();
+  for (const tk of M.filter(x => x.t === 'trak')) {
+    const T = inside(head, D, tk), tkhd = one(T, 'tkhd'), mdia = one(T, 'mdia'), mdhd = mdia && one(inside(head, D, mdia), 'mdhd'); if (!tkhd || !mdhd) continue;
+    const id = D.getUint32(tkhd.o + (head[tkhd.o + 8] ? 28 : 20)), ts = D.getUint32(mdhd.o + (head[mdhd.o + 8] ? 28 : 20));
+    if (ts) tracks.set(id, { tkhd, mdhd, ts, def: 0, end: 0, acc: 0 });
+  }
+  const mvex = one(M, 'mvex'), MX = mvex ? inside(head, D, mvex) : [];
+  for (const tr of MX.filter(x => x.t === 'trex')) { const k = tracks.get(D.getUint32(tr.o + 12)); if (k) k.def = D.getUint32(tr.o + 20); }
+  for (const mf of top.filter(x => x.t === 'moof' && x.s < 8e6)) {
+    const u = new Uint8Array(await b.slice(mf.o, mf.o + mf.s).arrayBuffer()), V = new DataView(u.buffer);
+    for (const tf of kids(u, V, 8, mf.s).filter(x => x.t === 'traf')) {
+      const F = inside(u, V, tf), th = one(F, 'tfhd'); if (!th) continue;
+      const fl = V.getUint32(th.o + 8) & 0xffffff, k = tracks.get(V.getUint32(th.o + 12)); if (!k) continue;
+      let q = th.o + 16; if (fl & 1) q += 8; if (fl & 2) q += 4; const def = fl & 8 ? V.getUint32(q) : k.def;
+      let sum = 0;
+      for (const tr of F.filter(x => x.t === 'trun')) {
+        const f = V.getUint32(tr.o + 8) & 0xffffff, n = V.getUint32(tr.o + 12); let r = tr.o + 16; if (f & 1) r += 4; if (f & 4) r += 4;
+        const step = (f & 0x100 ? 4 : 0) + (f & 0x200 ? 4 : 0) + (f & 0x400 ? 4 : 0) + (f & 0x800 ? 4 : 0);
+        for (let i = 0; i < n; i++) { sum += f & 0x100 ? V.getUint32(r) : def; r += step; }
+      }
+      const dt = one(F, 'tfdt'), t0 = dt ? (u[dt.o + 8] ? V.getUint32(dt.o + 12) * 2 ** 32 + V.getUint32(dt.o + 16) : V.getUint32(dt.o + 12)) : k.acc;
+      k.acc = t0 + sum; k.end = Math.max(k.end, t0 + sum);
+    }
+  }
+  let movie = 0;
+  for (const k of tracks.values()) {
+    if (!k.end) continue;
+    const big = head[k.mdhd.o + 8] === 1; put(k.mdhd.o + (big ? 32 : 24), k.end, big);
+    const md = k.end / k.ts * mts, bt = head[k.tkhd.o + 8] === 1; put(k.tkhd.o + (bt ? 36 : 28), md, bt); movie = Math.max(movie, md);
+  }
+  if (!movie) return b;
+  const bm = head[mvhd.o + 8] === 1; put(mvhd.o + (bm ? 32 : 24), movie, bm);
+  const mehd = one(MX, 'mehd'); if (mehd) put(mehd.o + 12, movie, head[mehd.o + 8] === 1);
+  return new Blob([head, b.slice(end)], { type: b.type });
+}
 async function stopRec() {
   const r = rec; if (!r || r.stopping) return; r.stopping = true;
   $('#recbar').classList.remove('on');
@@ -1458,7 +1510,7 @@ async function stopRec() {
   dropPool('rec'); dropPool('reco'); dropPool('snap'); cv.width = W; cv.height = H; $('#exp').disabled = false;
   try { await wake?.release(); } catch {} wake = null;
   openSheet('<h2>Vidéo</h2><p class="note">Finalisation…</p>');
-  blob = await r.sink.end(); bname = `atelier-ando-${Date.now()}.${r.mime.includes('mp4') ? 'mp4' : 'webm'}`;
+  blob = await r.sink.end(); if (r.mime.includes('mp4')) { try { blob = await fixMp4(blob); } catch {} } bname = `atelier-ando-${Date.now()}.${r.mime.includes('mp4') ? 'mp4' : 'webm'}`;
   audience('export-video', { duree_s: Math.round(r.el), format: S.ratio, son: !!r.audio }, 0); const mo = blob.size / 1e6; showResult('vid', `${fmtT(r.el)} · ${mo >= 1000 ? (mo / 1000).toFixed(1) + ' Go' : mo.toFixed(1) + ' Mo'}`);
 }
 $('#recStop').onclick = stopRec;
