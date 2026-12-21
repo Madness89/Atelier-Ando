@@ -84,6 +84,13 @@ async def close_news(pg):
         await pg.click('#eNo'); await pg.wait_for_timeout(300)
 
 
+async def settle(pg, sel, ms=20000):
+    try:
+        await pg.wait_for_selector(sel, timeout=ms)
+    except Exception:
+        pass
+
+
 async def submit(pg, page, files):
     await pg.goto(BASE.replace('atelier.madness-art.com', 'autre-site.test') + page[1:] if page == '/__attaque.html' else BASE + page[1:])
     await pg.wait_for_timeout(400)
@@ -145,6 +152,7 @@ async def main():
             # partage depuis une autre app, puis tentative depuis un autre site
             check('service worker actif', await pg.evaluate('navigator.serviceWorker.ready.then(r => !!r.active)'))
             await submit(pg, '/__partage.html', [IMGS[0]])
+            await settle(pg, '#sheet.on #eAdd')  # sur une machine lente, la compo et la question arrivent plus tard
             check('un partage attend « Ajouter »', await pg.locator('#sheet.on #eAdd').count() == 1 and await pg.evaluate('__a.S.layers.length') == 3)
             await shot(pg, '4-partage')
             await pg.click('#eAdd'); await pg.wait_for_timeout(3000)
@@ -152,6 +160,7 @@ async def main():
             check('la photo partagée entre dans le montage', len(names) == 4 and names[-1] == IMGS[0].name and not await pg.evaluate("new URLSearchParams(location.search).has('partage')"), str(names))
             trap = Path(tempfile.mkdtemp()) / 'piege.html'; trap.write_text('<script>alert(1)</script>')
             await submit(pg, '/__attaque.html', [IMGS[1], trap])
+            await settle(pg, '#sheet.on #eNo')
             note = await pg.text_content('#sheetIn .note') or ''
             check('envoi d\'un autre site : arrêté à la question, fichier non média écarté', await pg.locator('#sheet.on #eNo').count() == 1 and '1 image' in note and 'son' not in note, note)
             await pg.click('#eNo'); await pg.wait_for_timeout(1500)
