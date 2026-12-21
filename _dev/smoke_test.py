@@ -49,6 +49,18 @@ async def run(page_file):
         await pg.evaluate('__a.exportImg()'); await pg.wait_for_timeout(9000)
         size = await pg.evaluate('__a.blob ? __a.blob.size : 0')
         assert size > 100_000, 'export 4K vide'
+        # vidéo : le fichier livré doit avoir un index complet et sa vraie durée (Google Photos bloquait à 3 s)
+        await pg.click('#eNo'); await pg.evaluate('__a.exportVid()'); await pg.wait_for_timeout(5000)
+        real = await pg.evaluate('(async () => { const r = __a.rec; await __a.stopRec(); return r.el; })()')
+        v = bytes(await pg.evaluate('(async () => [...new Uint8Array(await __a.blob.arrayBuffer())])()'))
+        if v[4:8] == b'ftyp':
+            boxes, o = {}, 0
+            while o + 8 <= len(v):
+                n = int.from_bytes(v[o:o + 4], 'big'); boxes.setdefault(v[o + 4:o + 8], o); o += n if n >= 8 else len(v)
+            assert list(boxes) == [b'ftyp', b'moov', b'mdat'], f'vidéo sans index complet : {list(boxes)}'
+            m = boxes[b'moov'] + 8; long = v[m + 8] == 1
+            scale = int.from_bytes(v[m + (28 if long else 20):][:4], 'big'); dur = int.from_bytes(v[m + (32 if long else 24):][:8 if long else 4], 'big') / scale
+            assert abs(dur - real) < 1.5, f'durée écrite {dur:.1f} s, durée réelle {real:.1f} s'
         await b.close()
     assert not errs, '\n'.join(errs)
     assert not net, 'requêtes réseau inattendues : ' + ', '.join(net)
