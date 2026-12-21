@@ -39,6 +39,7 @@ Chaque section est repérée par un commentaire `/* ───────── 
 | temps | `transport`, `wireTL`, `tlDur`, `lw` | ligne de temps et apparitions |
 | gestes | pointerdown/move/up, `startStroke`, `shapePts` | déplacer, pincer, dessiner |
 | moments tenus | `activeMoment`, `withLook`, `wireTenir`, `uiMoment` | une composition gardée de t à t + d sur la ligne de temps ; hors des moments, la composition de base |
+| compos | `DB`, `saveNow`, `loadCompo`, `openCompo`, `newCompo`, `keepHeld`, `receiveShared` | compositions gardées sur l'appareil, ouverture, partage reçu |
 | composition abstraite | `abstractComp`, `meanLuma` | tirage au hasard, rejet des résultats trop sombres ou brûlés |
 | export | `exportImg`, `exportVid`, `stopRec`, `recSink`, `save` | 4K, vidéo de toute durée, écrite sur le disque au fil de l'eau |
 | départ | `showNews`, `start` | guide des nouveautés, composition de démonstration |
@@ -68,6 +69,26 @@ prête son `look` à `S` le temps du dessin (`withLook`), sans toucher aux vidé
 ligne de temps. Un fondu de 0,9 s fait l'entrée et la sortie. Toucher l'image pendant un moment rend la main à la base.
 
 Les médias eux-mêmes (`media`, une `Map`) restent hors de l'état : ce sont des fichiers de l'appareil.
+
+## Compos (stockage sur l'appareil)
+
+Une base IndexedDB `atelier-ando` à deux tiroirs :
+
+- `compos` : `{ id, name, at, th, js, mus, media }`. `js` est l'état `S` en JSON ; `media` dit, pour chaque numéro de média de
+  cet état, comment le faire renaître : un fichier (`key`), une image de démonstration (`demo`, par son nom) ou un dessin vide
+  à sa taille (les traits sont dans l'état) ; `th` est une vignette rendue à part (`thumbNow`).
+- `fichiers` : le fichier d'origine de chaque média importé, sous la clé nom|taille|type|date. Un seul exemplaire, partagé
+  entre toutes les compos qui s'en servent ; `gcFiles` efface ceux qu'aucune compo n'utilise plus.
+
+`commit()` programme un enregistrement 1,2 s plus tard (`scheduleSave`) ; passer en arrière-plan l'écrit tout de suite.
+Une compo naît au premier changement qui contient un média à soi (la démonstration seule n'en crée pas). La compo ouverte
+est notée dans `localStorage` et revient au lancement (`resume`). `loadCompo` recrée les médias avec de nouveaux numéros,
+réécrit l'état en conséquence, relève `nid` au-dessus des numéros de calques et de moments, puis libère les médias de la compo
+précédente. « tenir » range aussi la composition tenue comme une compo à part (`keepHeld`).
+
+Partage depuis une autre app : le manifeste déclare `share_target` ; `sw.js` reçoit l'envoi (`POST ./partage`), pose les
+fichiers dans le cache `atelier-ando-partage`, puis ouvre l'app avec `?partage=1` ; `receiveShared` les ajoute au montage.
+Raccourcis de l'icône : `?ouvrir=nouvelle`, `?ouvrir=abstraite`, `?ouvrir=compos`.
 
 ## Version installable (site public seulement)
 

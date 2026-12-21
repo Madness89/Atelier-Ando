@@ -4,6 +4,7 @@ Chaque numéro correspond à une version de l'artefact Claude « Atelier Ando v4
 
 | Version | Date | Changements |
 |---|---|---|
+| n°8 | 21/12/2026 | Compos : chaque composition s'enregistre seule sur le téléphone (images, vidéos, musique, dessins, lumière, moments tenus) et revient à la réouverture de l'app ; outil « Compos » pour les retrouver, les nommer, les supprimer ou en commencer une nouvelle ; chaque « tenir » garde aussi la composition tenue. App installée : « Partager vers Atelier Ando » depuis Google Photos ou la galerie, raccourcis sur l'icône (Nouvelle composition, Composition abstraite, Mes compos) |
 | n°7.6 | 21/12/2026 | Vidéos exportées : la vraie durée de chaque piste est réécrite dans le fichier ; elles se lisent en entier dans Google Photos (Chrome inscrivait une durée trente fois trop courte) |
 | n°7.5 | 21/12/2026 | Composition abstraite : seulement les images et vidéos encore dans le montage (une image supprimée ne revient plus ; « Retour » la remet dans le tirage). Lumières : Lames et Reflet d'eau remplacées par trois lumières qui traversent une matière, Verre d'eau, Voile et Albâtre, sans aucun objet dessiné |
 | n°7.4 | 20/12/2026 | Arrivée par la porte secrète de La visite (« passe par la lumière ») : l'Atelier répond « Tu es passé par la lumière. » pendant 4 s, puis le guide s'ouvre |

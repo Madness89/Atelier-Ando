@@ -14,13 +14,14 @@ puis exporter en image 4K ou en vidéo de la durée voulue.
 | Partie | En bref |
 |---|---|
 | Calques | Images et vidéos sans limite, en PIP ou plein cadre ; 18 modes de fusion avec vignettes, opacité, 12 masques, découpe, couleur, vitesse, gel |
-| Lumière | 6 formes (fente, fenêtre, oculus, lames, feuillage, reflet d'eau), heure de l'aube à la nuit, 6 ambiances, matière béton ou eau |
+| Lumière | 7 formes (fente, fenêtre, oculus, verre d'eau, feuillage, voile, albâtre) ou éteinte, heure de l'aube à la nuit, 6 ambiances, matière béton ou eau |
 | Mouvement | Filé, échos, traces : des silhouettes en plusieurs mouvements ; « Ce qui bouge » isole la personne d'une vidéo |
 | Temps | Ligne de temps : chaque calque apparaît au moment choisi, avec un fondu |
 | Son | Son des vidéos, musique ajoutée, mélange des volumes ; l'image respire sur les temps forts |
 | Pastel | Dessin au doigt (pastel gras, craie, gomme ; main levée, ligne, arc, rond, carré) |
 | Composition abstraite | Tire un accord complet à l'infini ; les vidéos jouent toujours, les dessins restent |
-| Tenir | Garde une composition abstraite 3 s (ou tant que le doigt reste posé) sur la vidéo qui continue, puis revient à la composition d'avant ; les moments tenus se règlent dans Temps et passent dans l'export |
+| Tenir | Garde une composition abstraite 3 s (ou tant que le doigt reste posé) sur la vidéo qui continue, puis revient à la composition d'avant ; les moments tenus se règlent dans Temps et passent dans l'export ; chaque composition tenue est aussi gardée dans Compos |
+| Compos | Chaque composition s'enregistre seule sur l'appareil (médias, dessins, musique, lumière, moments) et revient à la réouverture de l'app ; les retrouver, les nommer, les supprimer, en commencer une nouvelle |
 | Favoris | Garde un réglage réussi et l'applique à d'autres images |
 | Export | Image 4K (PNG) ; vidéo de 8 s à 1 h, libre, ou de la durée exacte de la piste, son compris |
 
@@ -32,6 +33,9 @@ Elle s'ouvre en plein écran et marche même hors connexion.
 - **Android** : Chrome propose « Installer l'application ». Sinon : menu ⋮, puis « Ajouter à l'écran d'accueil ».
   Le guide de l'app (toucher le titre) a aussi un bouton « Installer l'app ».
 - **iPhone** : dans Safari, Partager, puis « Sur l'écran d'accueil ».
+
+Une fois installée sur Android, l'app apparaît dans le menu Partager des autres apps (Google Photos, galerie) : la photo
+ou la vidéo partagée arrive dans le montage. Un appui long sur l'icône propose Nouvelle composition, Composition abstraite et Mes compos.
 
 ## Où sont les choses
 
