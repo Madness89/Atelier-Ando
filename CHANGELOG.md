@@ -4,6 +4,7 @@ Chaque numéro correspond à une version de l'artefact Claude « Atelier Ando v4
 
 | Version | Date | Changements |
 |---|---|---|
+| n°7.5 | 21/12/2026 | Composition abstraite : seulement les images et vidéos encore dans le montage (une image supprimée ne revient plus ; « Retour » la remet dans le tirage). Lumières : Lames et Reflet d'eau remplacées par trois lumières qui traversent une matière, Verre d'eau, Voile et Albâtre, sans aucun objet dessiné |
 | n°7.4 | 20/12/2026 | Arrivée par la porte secrète de La visite (« passe par la lumière ») : l'Atelier répond « Tu es passé par la lumière. » pendant 4 s, puis le guide s'ouvre |
 | n°7.3 | 20/12/2026 | « Tenir » : une composition abstraite gardée 3 s, ou tant que le doigt reste posé, sur la vidéo qui continue, puis retour à la composition d'avant ; moments tenus déplaçables et réglables dans Temps (2, 3, 5 ou 8 s), rejoués à chaque passage et dans l'export ; trait de lumière sous l'image pendant un moment |
 | n°7.2 | 20/12/2026 | App installable (écran d'accueil, plein écran, hors connexion), logo « Fente », bouton « Installer l'app » dans le guide, adresse atelier.madness-art.com préparée |
