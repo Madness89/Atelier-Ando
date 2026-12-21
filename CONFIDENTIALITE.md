@@ -11,7 +11,7 @@ Sur https://atelier.madness-art.com uniquement (et l'ancienne adresse https://ma
   la taille d'écran et la langue du navigateur ;
 - **les fonctions utilisées**, avec quelques chiffres : import (nombre d'images et de vidéos), pastel, musique, rythme,
   mouvement, silhouette, favori, composition abstraite, export image (format, nombre de calques),
-  export vidéo (durée, format, avec ou sans son), partage (canal choisi) ;
+  export vidéo (durée, format, avec ou sans son), partage (canal choisi), compos enregistrées (image ou vidéo, nombre), vidéo réparée ;
 - **la fin de visite** : durée, nombre de calques et de vidéos, musique ou non.
 
 Umami en déduit de lui-même le pays, la région et la ville, l'appareil, le navigateur et le système, puis jette l'adresse IP.

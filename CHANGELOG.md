@@ -4,6 +4,7 @@ Chaque numéro correspond à une version de l'app « Atelier Ando » (appelée �
 
 | Version | Date | Changements |
 |---|---|---|
+| n°8.8 | 21/12/2026 | Compos : passer d'une compo à l'autre laisse le son et la vidéo continuer là où ils en sont (même vidéo ou même musique). « Enregistrer » met une compo, plusieurs ou toutes dans les téléchargements, en image 4K ou en vidéo. Sans musique, l'app suit l'horloge de la vidéo : plus d'à-coups dans le son quand l'appareil ralentit. Exporter : « Réparer une vidéo » pour les exports d'avant la n°8.7 ; « Piste » est souligné quand c'est le choix par défaut |
 | n°8.7 | 21/12/2026 | Vidéos exportées : un index complet est écrit au début du fichier, comme une vidéo de caméra, au lieu des fragments laissés par Chrome ; elles doivent se lire et se modifier en entier dans Google Photos (la correction n°7.6 ne réécrivait que la durée). L'enregistrement part de l'instant en cours : le son et les vidéos ne reviennent plus au début, et « Piste » filme un tour complet à partir de là |
 | n°8.6 | 21/12/2026 | Arrivée par la porte secrète de La visite, la première fois : « Tu es passé par la lumière. », puis le texte « Voir par-delà » ; le guide des nouveautés attend l'ouverture suivante |
 | n°8.5 | 21/12/2026 | Le texte de l'atelier, « Voir par-delà » (« Il existe des images qui ne cherchent pas à être vues… », jusqu'à « Voir par-delà. ») s'ouvre en touchant le titre ; les Nouveautés restent à un geste depuis ce texte et s'ouvrent toujours seules à chaque nouvelle version |

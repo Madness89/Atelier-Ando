@@ -137,7 +137,10 @@ async def main():
             await pg.locator('.tool', has_text='Compos').click(); await pg.wait_for_timeout(600)
             check('le panneau range la tenue sous sa compo', await pg.locator('.cps .fv:not(.kid) small', has_text='1 tenue').count() == 1 and await pg.locator('.cps .fv.kid').count() == 1)
             await shot(pg, '3-panneau')
+            await pg.evaluate("() => { __a.TL.playing = false; __a.TL.T = 1.7; __a.syncMedia(true); window.__el = [...__a.media.values()].find(m => m.kind === 'vid').el; }")
             await pg.locator('.cps .ap[aria-label^="Ouvrir Tenue"]').first.click(); await pg.wait_for_timeout(4000)
+            suite = await pg.evaluate("[__a.TL.T, [...__a.media.values()].find(m => m.kind === 'vid').el === window.__el, window.__el.currentTime]")
+            check('d\'une compo à l\'autre, le son et la vidéo restent où ils en sont', abs(suite[0] - 1.7) < .01 and suite[1] and abs(suite[2] - 1.7) < .1, str(suite))
             got = [await pg.evaluate(SIG), await pg.evaluate('__a.CUR.id'), await pg.evaluate('__a.CUR.parent')]
             check('la tenue se rouvre telle quelle', got == [hsig, held['id'], cid], f'{got} attendu {[hsig, held["id"], cid]}')
             await pg.locator('.chip', has_text='Nouvelle composition').click(); await pg.wait_for_timeout(1500)
@@ -146,6 +149,13 @@ async def main():
             name = await pg.evaluate(f"__a.COMPOS.find(c => c.id === {json.dumps(cid)}).name")
             await pg.locator(f'.cps .ap[aria-label="Ouvrir {name}"]').click(); await pg.wait_for_timeout(4000)
             check('retour à la première compo', await pg.evaluate(SIG) == base_sig)
+            got = []; pg.on('download', lambda d: got.append(d)); was = [await pg.evaluate('__a.CUR.id'), await pg.evaluate(SIG)]
+            await pg.locator('.fav button').click(); await pg.locator('#bAll .chip', has_text='Toutes').click(); await shot(pg, '4-enregistrer'); await pg.click('#bGo')
+            await pg.wait_for_selector('#bEnd', timeout=180000); names = [d.suggested_filename for d in got]
+            sizes = [os.path.getsize(await d.path()) for d in got]
+            check('toutes les compos enregistrées en images', len(set(names)) == 2 and all(n.endswith('.png') for n in names) and min(sizes) > 100_000, f'{names} {sizes}')
+            check('la compo de départ revient, rien n\'est réécrit', [await pg.evaluate('__a.CUR.id'), await pg.evaluate(SIG)] == was and await pg.evaluate(COUNT) == [2, 3])
+            await pg.click('#eNo'); await pg.wait_for_timeout(400)
             await pg.locator('.cps .x[aria-label^="Supprimer Tenue"]').first.click(); await pg.wait_for_timeout(300); await pg.click('#eDel'); await pg.wait_for_timeout(1500)
             check('suppression : les fichiers encore utilisés restent', await pg.evaluate(COUNT) == [1, 3])
 
