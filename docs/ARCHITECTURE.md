@@ -56,8 +56,9 @@ S = {
              mode, op, mask, msoft, mang, minv, crop, adj,
              t0, t1, fade, loop, speed, frozen,             // temps
              fx, fxAng, fxAmp, fxN, fxDecay, fxRate, fxAnim, fxDark,  // mouvement
+             pli, pliAx, pliSide, pliSeam,                           // pli : sens, axe, côté gardé, couture
              strokes, over }],   // pastel : traits et « sur la lumière »
-  light: { x, y, shape, size, soft, int, hour, shade, atm, mat, haze, grain },
+  light: { x, y, shape, size, soft, int, hour, shade, atm, mat, haze, grain, am },   // am : Amorce
   len: 15, rhythm: { k, every },
   moments: [{ id, t, d, look: { layers, light } }]   // compositions tenues de t à t + d
 }

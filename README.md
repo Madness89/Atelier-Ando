@@ -14,8 +14,9 @@ puis exporter en image 4K ou en vidéo de la durée voulue.
 | Partie | En bref |
 |---|---|
 | Calques | Images et vidéos sans limite, en PIP ou plein cadre ; 18 modes de fusion avec vignettes, opacité, 12 masques, découpe, couleur, vitesse, gel |
-| Lumière | 7 formes (fente, fenêtre, oculus, verre d'eau, feuillage, voile, albâtre) ou éteinte, heure de l'aube à la nuit, 6 ambiances, matière béton ou eau |
+| Lumière | 7 formes (fente, fenêtre, oculus, verre d'eau, feuillage, voile, albâtre) ou éteinte, heure de l'aube à la nuit, 6 ambiances, matière béton ou eau, Amorce (grain, chaleur et lumière qui fuit d'une pellicule) |
 | Mouvement | Filé, échos, traces : des silhouettes en plusieurs mouvements ; « Ce qui bouge » isole la personne d'une vidéo |
+| Pli | Un calque se replie sur lui-même le long d'un axe, vertical ou horizontal, avec une couture nette ou fondue |
 | Temps | Ligne de temps : chaque calque apparaît au moment choisi, avec un fondu |
 | Son | Son des vidéos, musique ajoutée, mélange des volumes ; l'image respire sur les temps forts |
 | Pastel | Dessin au doigt (pastel gras, craie, gomme ; main levée, ligne, arc, rond, carré) |
