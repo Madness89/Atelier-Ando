@@ -1454,7 +1454,7 @@ const durList = () => hasTime() ? [['Piste', -1], ...DURS] : DURS;
 const durCur = () => { const l = durList(); return l.find(d => d[0] === (vKey ?? (hasTime() ? 'Piste' : '8 s'))) || l[0]; };
 function exportMenu() {
   if (rec) return;
-  openSheet(`<h2>Exporter</h2><div class="btns"><button class="pri" id="eImg">Image 4K</button></div><p class="note">Vidéo : durée</p><div id="eDur"></div><p class="note">Lumière pendant la vidéo</p><div id="eLt"></div><div class="btns"><button id="eVid" ${vmime ? '' : 'disabled'}>Lancer la vidéo</button></div><p class="note">Pendant l'enregistrement, vous continuez à composer : chaque geste est filmé. « Libre » tourne jusqu'à ce que vous touchiez Arrêter. « Piste » dure exactement la ligne de temps${hasMediaTime() ? ', son compris' : ''}.</p><div class="btns"><button id="eNo">Fermer</button></div>`);
+  openSheet(`<h2>Exporter</h2><div class="btns"><button class="pri" id="eImg">Image 4K</button></div><p class="note">Vidéo : durée</p><div id="eDur"></div><p class="note">Lumière pendant la vidéo</p><div id="eLt"></div><div class="btns"><button id="eVid" ${vmime ? '' : 'disabled'}>Lancer la vidéo</button></div><p class="note">Pendant l'enregistrement, vous continuez à composer : chaque geste est filmé. « Libre » tourne jusqu'à ce que vous touchiez Arrêter. L'enregistrement part de l'endroit où vous en êtes${hasMediaTime() ? ', son compris' : ''}. « Piste » dure un tour complet de la ligne de temps.</p><div class="btns"><button id="eNo">Fermer</button></div>`);
   { const l = durList(); $('#eDur').append(chips(l.map(d => d[0]), l.indexOf(durCur()), i => vKey = l[i][0])); } $('#eLt').append(chips(LMODES, vLight, i => vLight = i));
   $('#eImg').onclick = exportImg; $('#eVid').onclick = exportVid; $('#eNo').onclick = closeSheet;
   if (PAGES) {
@@ -1497,7 +1497,8 @@ async function exportImg() {
 async function exportVid() {
   if (rec || !vmime) return;
   const ent = durCur(), dur = ent[1] === -1 ? tlDur() : ent[1], lm = vLight;
-  if (hasTime()) { TL.T = 0; TL.playing = true; syncMedia(true); document.querySelectorAll('[data-play]').forEach(b => b.innerHTML = playIcon()); }
+  /* l'enregistrement part de l'instant en cours : le son et les vidéos continuent sans saut */
+  if (hasTime() && !TL.playing) { TL.playing = true; syncMedia(true); document.querySelectorAll('[data-play]').forEach(b => b.innerHTML = playIcon()); }
   const wantA = !!(ac && recDest && hasMediaTime() && amime); if (wantA && ac.state !== 'running') { try { await ac.resume(); } catch {} }
   const mime = wantA ? amime : vmime, type = mime.split(';')[0];
   const A = aspect(); let w, h; if (A < 1) { w = 1080; h = Math.round(1080 / A / 2) * 2; } else { h = 1080; w = Math.round(1080 * A / 2) * 2; }

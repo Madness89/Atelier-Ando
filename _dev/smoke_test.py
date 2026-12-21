@@ -63,9 +63,13 @@ async def run(page_file):
         size = await pg.evaluate('__a.blob ? __a.blob.size : 0')
         assert size > 100_000, 'export 4K vide'
         # vidéo : le fichier livré doit avoir un index complet et sa vraie durée (Google Photos bloquait à 3 s)
-        await pg.click('#eNo'); await pg.evaluate('__a.exportVid()'); await pg.wait_for_timeout(5000)
-        await pg.evaluate('__a.stopRec()')
-        real = bytes(await pg.evaluate('(async () => [...new Uint8Array(await __a.blob.arrayBuffer())])()'))
+        real = b''
+        for wait in (5000, 20000, 45000):  # une machine très lente peut n'avoir encore filmé aucune image
+            await pg.click('#eNo'); await pg.evaluate('__a.exportVid()'); await pg.wait_for_timeout(wait)
+            await pg.evaluate('__a.stopRec()')
+            real = bytes(await pg.evaluate('(async () => [...new Uint8Array(await __a.blob.arrayBuffer())])()'))
+            if real:
+                break
         assert real, 'export vidéo vide'
         if real[4:8] == b'ftyp':
             mp4_index(real)

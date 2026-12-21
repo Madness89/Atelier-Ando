@@ -4,7 +4,7 @@ Chaque numéro correspond à une version de l'app « Atelier Ando » (appelée �
 
 | Version | Date | Changements |
 |---|---|---|
-| n°8.7 | 21/12/2026 | Vidéos exportées : un index complet est écrit au début du fichier, comme une vidéo de caméra, au lieu des fragments laissés par Chrome ; elles doivent se lire et se modifier en entier dans Google Photos (la correction n°7.6 ne réécrivait que la durée) |
+| n°8.7 | 21/12/2026 | Vidéos exportées : un index complet est écrit au début du fichier, comme une vidéo de caméra, au lieu des fragments laissés par Chrome ; elles doivent se lire et se modifier en entier dans Google Photos (la correction n°7.6 ne réécrivait que la durée). L'enregistrement part de l'instant en cours : le son et les vidéos ne reviennent plus au début, et « Piste » filme un tour complet à partir de là |
 | n°8.6 | 21/12/2026 | Arrivée par la porte secrète de La visite, la première fois : « Tu es passé par la lumière. », puis le texte « Voir par-delà » ; le guide des nouveautés attend l'ouverture suivante |
 | n°8.5 | 21/12/2026 | Le texte de l'atelier, « Voir par-delà » (« Il existe des images qui ne cherchent pas à être vues… », jusqu'à « Voir par-delà. ») s'ouvre en touchant le titre ; les Nouveautés restent à un geste depuis ce texte et s'ouvrent toujours seules à chaque nouvelle version |
 | n°8.4 | 21/12/2026 | Le nom affiché devient « Atelier Ando », comme l'icône de l'app installée ; le numéro de version reste à côté |
