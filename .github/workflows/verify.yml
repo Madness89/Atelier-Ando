@@ -19,3 +19,4 @@ jobs:
           python3 -m pip install --quiet playwright==1.63.0
           python3 _dev/smoke_test.py
           python3 _dev/pwa_test.py
+          python3 _dev/compos_test.py

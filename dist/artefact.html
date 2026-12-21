@@ -47,7 +47,7 @@ main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
 .fav{display:flex;gap:8px;flex:none}.fav input{flex:1;height:36px;background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;font-size:13px;padding:0 2px}.fav button{height:36px;padding:0 14px;border:1px solid var(--line);font-size:13px}
 .favs{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;flex:none}.fv{flex:none;position:relative;width:60px}.fv .ap{display:flex;flex-direction:column;gap:3px;width:60px;font-size:10px;color:var(--soft)}.fv img,.fv .ap span{width:60px;height:75px;object-fit:cover;display:block;background:#1b1b1a}.fv em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fv .x{position:absolute;top:2px;right:2px;width:20px;height:20px;background:rgba(17,17,16,.8);font-size:13px;line-height:1}
 .shp{display:flex;gap:8px;margin:4px 0 10px}.shp img{width:64px;height:80px;object-fit:cover;display:block}
-.cps .fv,.cps .fv .ap{width:72px}.cps .fv img,.cps .fv .ap span{width:72px;height:90px}.cps .ap[aria-current=true] img,.cps .ap[aria-current=true] span{outline:1px solid #e3a974;outline-offset:2px}.cps .ap[aria-current=true] em{color:#e3a974}
+.cps .fv,.cps .fv .ap{width:64px}.cps .fv img,.cps .fv .ap span{width:64px;height:80px}.cps .fv.kid,.cps .fv.kid .ap{width:50px}.cps .fv.kid img,.cps .fv.kid .ap span{width:50px;height:62px}.cps .fv.kid{margin-left:-4px;padding-top:18px}.cps .fv.kid .x{top:20px}.cps .ap[aria-current=true] img,.cps .ap[aria-current=true] span{outline:1px solid #e3a974;outline-offset:2px}.cps .ap[aria-current=true] em{color:#e3a974}.cps small{font-size:9.5px;color:var(--soft);white-space:nowrap}
 .news{display:flex;flex-direction:column;gap:2px;max-height:52dvh;overflow-y:auto}.news div{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.news p{flex:1;font-size:12.5px;color:var(--soft)}.news b{display:block;font-weight:500;color:var(--ink);font-size:13.5px}.news button{flex:none;height:32px;padding:0 12px;border:1px solid var(--line);font-size:12.5px}
 .tool{flex:none;width:60px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 0 4px;color:var(--soft);font-size:10.5px;white-space:nowrap}
 .tool svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round}
@@ -1081,19 +1081,27 @@ function drawPanel(area) {
       CUR.name = inp.value.trim() || CUR.name || defName(); await saveNow(true); if (!dbOk) return; toast('Compo enregistrée'); audience('compo-enregistree'); if (panel === 'compos') drawArea();
     };
     pc.append(f);
-    const row = document.createElement('div'); row.className = 'favs cps';
-    COMPOS.forEach(c => {
-      const b = document.createElement('div'); b.className = 'fv';
-      const ap = document.createElement('button'); ap.className = 'ap'; ap.setAttribute('aria-label', 'Ouvrir ' + c.name); ap.setAttribute('aria-current', c.id === CUR.id);
+    const known = new Set(COMPOS.map(c => c.id)), isTop = c => !c.parent || !known.has(c.parent);
+    const fam = CUR.parent && known.has(CUR.parent) ? CUR.parent : CUR.id, kids = id => COMPOS.filter(c => c.parent === id && id);
+    const tile = (c, on, sub, kid) => {
+      const b = document.createElement('div'); b.className = kid ? 'fv kid' : 'fv';
+      const ap = document.createElement('button'); ap.className = 'ap'; ap.setAttribute('aria-label', 'Ouvrir ' + c.name); ap.setAttribute('aria-current', on);
       if (typeof c.th === 'string' && c.th.startsWith('data:image/jpeg;base64,')) { const im = document.createElement('img'); im.alt = ''; im.src = c.th; ap.append(im); } else ap.append(document.createElement('span'));
       const em = document.createElement('em'); em.textContent = c.name; ap.append(em);
+      if (sub) { const sm = document.createElement('small'); sm.textContent = sub; ap.append(sm); }
       const x = document.createElement('button'); x.className = 'x'; x.setAttribute('aria-label', 'Supprimer ' + c.name); x.textContent = '×';
-      ap.onclick = () => { if (c.id === CUR.id) toast('Elle est déjà ouverte'); else openCompo(c.id); }; x.onclick = () => askDelete(c); b.append(ap, x); row.append(b);
+      ap.onclick = () => { if (c.id === CUR.id) toast('Elle est déjà ouverte'); else openCompo(c.id); }; x.onclick = () => askDelete(c); b.append(ap, x); return b;
+    };
+    const row = document.createElement('div'); row.className = 'favs cps';
+    /* une seule rangée : les tenues de la compo ouverte se déplient juste après elle, plus petites ; les autres restent repliées */
+    COMPOS.filter(isTop).forEach(c => {
+      const ks = kids(c.id), k = ks.length; row.append(tile(c, c.id === fam, k ? k + (k > 1 ? ' tenues' : ' tenue') : ''));
+      if (c.id === fam) ks.forEach(t => row.append(tile(t, t.id === CUR.id, '', true)));
     });
-    if (COMPOS.length) { pc.append(row); requestAnimationFrame(() => centerIn(row, row.querySelector('[aria-current=true]'), true)); }
+    if (row.children.length) { pc.append(row); requestAnimationFrame(() => centerIn(row, row.querySelector('[aria-current=true]'), true)); }
     pc.append(acts(['Nouvelle composition'], () => newCompo()));
     const n = document.createElement('p'); n.className = 'note';
-    n.textContent = dbOk ? 'Chaque compo s\'enregistre seule pendant que tu travailles, et revient quand tu rouvres l\'app : images, vidéos, musique, dessins, lumière et moments tenus. « tenir » y range aussi chaque composition tenue. Tout reste sur ce téléphone.' : 'Ici, le navigateur ne permet pas de garder les compos.';
+    n.textContent = dbOk ? 'Chaque compo s\'enregistre seule pendant que tu travailles, et revient quand tu rouvres l\'app : images, vidéos, musique, dessins, lumière et moments tenus. « tenir » range chaque composition tenue sous la compo d\'où elle vient. Tout reste sur ce téléphone.' : 'Ici, le navigateur ne permet pas de garder les compos.';
     pc.append(n);
   } else if (panel === 'son') {
     const rt = document.createElement('div'); rt.className = 'rh'; rt.innerHTML = '<span>Rythme de l\'image</span><i><b id="meter"></b></i>'; pc.append(rt);
@@ -1570,7 +1578,7 @@ const DB = (() => {
   return { get: (st, k) => run(st, 'readonly', s => s.get(k)), put: (st, v, k) => run(st, 'readwrite', s => k === undefined ? s.put(v) : s.put(v, k)), del: (st, k) => run(st, 'readwrite', s => s.delete(k)), all: st => run(st, 'readonly', s => s.getAll()), keys: st => run(st, 'readonly', s => s.getAllKeys()) };
 })();
 const CK = 'atelier-ando-ouverte', LIGHT0 = { ...S.light };
-let CUR = { id: null, name: '', sig: '' }, COMPOS = [], dbOk = typeof indexedDB !== 'undefined', saveT = 0, saving = null, opening = false, stored = null, persistAsked = false, fileWarned = false;
+let CUR = { id: null, name: '', sig: '', parent: null }, COMPOS = [], dbOk = typeof indexedDB !== 'undefined', saveT = 0, saving = null, opening = false, stored = null, persistAsked = false, fileWarned = false;
 const fileKey = f => [f.name || '', f.size, f.type || '', f.lastModified || 0].join('|');
 const newCid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const defName = () => { try { return new Date().toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return 'Compo'; } };
@@ -1619,7 +1627,7 @@ async function saveNow(force) {
   saving = (async () => {
     const st = JSON.parse(stateJS()), mus = compoMus();
     if (!CUR.id) { CUR.id = newCid(); CUR.name = CUR.name || defName(); }
-    const r = { id: CUR.id, name: CUR.name, at: Date.now(), th: thumbNow(), js: JSON.stringify(st), mus, media: mediaEntries(midsOf(st, mus)) };
+    const r = { id: CUR.id, name: CUR.name, parent: CUR.parent || null, at: Date.now(), th: thumbNow(), js: JSON.stringify(st), mus, media: mediaEntries(midsOf(st, mus)) };
     try {
       await DB.put('compos', r); CUR.sig = sig; COMPOS = [r, ...COMPOS.filter(c => c.id !== r.id)];
       try { localStorage.setItem(CK, r.id); } catch {}
@@ -1631,8 +1639,9 @@ async function saveNow(force) {
 /* « tenir » : la composition tenue devient aussi une compo à part, avec sa vignette prise à l'instant du geste */
 async function keepHeld(M) {
   if (!dbOk) return; const th = thumbNow(M);
+  if (!CUR.id && ownMedia()) await saveNow(true);   // la compo d'où vient la tenue existe avant elle
   const st = { ratio: S.ratio, layers: M.look.layers, light: M.look.light, len: S.len, rhythm: S.rhythm, moments: [] }, mus = compoMus();
-  const r = { id: newCid(), name: 'Tenue ' + fmtT(M.t), at: Date.now(), th, js: JSON.stringify(st), mus, media: mediaEntries(midsOf(st, mus)) };
+  const r = { id: newCid(), name: 'Tenue ' + fmtT(M.t), parent: CUR.parent || CUR.id || null, at: Date.now(), th, js: JSON.stringify(st), mus, media: mediaEntries(midsOf(st, mus)) };
   try { await DB.put('compos', r); COMPOS = [r, ...COMPOS]; audience('compo-tenue', null, 5); if (panel === 'compos') drawArea(); } catch {}
 }
 function dropMedia(pred) {
@@ -1687,7 +1696,7 @@ async function loadCompo(r) {
     restore(JSON.stringify(o)); MUS = mus;
     const keep = new Set(map.values()); dropMedia(m => !keep.has(m.id)); clearCaches();
     hist.length = 0; hpos = -1; TL.T = 0; TL.playing = true; syncMedia(true);
-    CUR = { id: r.id, name: r.name || '', sig: '' }; commit(); CUR.sig = sigNow();
+    CUR = { id: r.id, name: r.name || '', sig: '', parent: typeof r.parent === 'string' ? r.parent : null }; commit(); CUR.sig = sigNow();
     try { localStorage.setItem(CK, r.id); } catch {}
     drawStrip(); drawArea(); updOv();
     return miss;
@@ -1707,20 +1716,23 @@ async function newCompo() {
   if (MUS) { media.get(MUS.mid)?.el.pause(); MUS = null; }
   S.layers = []; S.moments = []; Object.assign(S.light, LIGHT0); S.len = 15; S.rhythm = { k: 1, every: 0 };
   dropMedia(() => true); clearCaches(); hist.length = 0; hpos = -1; TL.T = 0;
-  CUR = { id: null, name: '', sig: '' }; try { localStorage.removeItem(CK); } catch {}
+  CUR = { id: null, name: '', sig: '', parent: null }; try { localStorage.removeItem(CK); } catch {}
   layout(); syncMedia(true); commit(); CUR.sig = sigNow(); drawStrip(); drawArea(); updOv();
   const h = $('#hint'); h.textContent = 'Nouvelle composition : touchez Ajouter'; h.classList.add('on'); setTimeout(hideHint, 3500);
   audience('compo-nouvelle', null, 5);
 }
 function askDelete(c) {
   openSheet('<h2>Supprimer cette compo ?</h2><p class="note"></p><div class="btns"><button id="eNo">Garder</button><button class="pri" id="eDel">Supprimer</button></div>');
-  $('#sheetIn .note').textContent = '« ' + c.name + ' » disparaîtra de ce téléphone, avec ses fichiers s\'ils ne servent à aucune autre compo.';
+  const k = COMPOS.filter(x => x.parent === c.id).length;
+  $('#sheetIn .note').textContent = '« ' + c.name + ' » disparaîtra de ce téléphone, avec ses fichiers s\'ils ne servent à aucune autre compo.' + (k ? (k > 1 ? ' Ses ' + k + ' tenues restent dans Compos.' : ' Sa tenue reste dans Compos.') : '');
   $('#eNo').onclick = closeSheet; $('#eDel').onclick = () => { closeSheet(); deleteCompo(c.id); };
 }
 async function deleteCompo(id) {
   try { await DB.del('compos', id); } catch { toast('Suppression impossible'); return; }
   COMPOS = COMPOS.filter(c => c.id !== id);
-  if (id === CUR.id) { CUR.id = null; CUR.name = ''; try { localStorage.removeItem(CK); } catch {} }
+  for (const c of COMPOS.filter(x => x.parent === id)) { c.parent = null; try { await DB.put('compos', c); } catch {} }
+  if (CUR.parent === id) CUR.parent = null;
+  if (id === CUR.id) { CUR.id = null; CUR.name = ''; CUR.parent = null; try { localStorage.removeItem(CK); } catch {} }
   toast('Compo supprimée'); if (panel === 'compos') drawArea(); gcFiles();
 }
 /* les fichiers qu'aucune compo ni l'écran n'utilisent plus sont effacés */
@@ -1739,10 +1751,10 @@ async function resume() {
   try {
     const r = await DB.get('compos', id); if (!r) return false;
     const miss = await loadCompo(r);
-    if (!S.layers.length && !MUS) { CUR = { id: null, name: '', sig: '' }; return false; }
+    if (!S.layers.length && !MUS) { CUR = { id: null, name: '', sig: '', parent: null }; return false; }
     if (miss) toast(miss + ' média' + (miss > 1 ? 's' : '') + ' introuvable' + (miss > 1 ? 's' : ''));
     return true;
-  } catch { CUR = { id: null, name: '', sig: '' }; return false; }
+  } catch { CUR = { id: null, name: '', sig: '', parent: null }; return false; }
 }
 /* « Partager vers Atelier Ando » : le service worker a posé les fichiers reçus dans un cache ; ils entrent dans le montage */
 async function receiveShared() {

@@ -74,7 +74,8 @@ Les médias eux-mêmes (`media`, une `Map`) restent hors de l'état : ce sont de
 
 Une base IndexedDB `atelier-ando` à deux tiroirs :
 
-- `compos` : `{ id, name, at, th, js, mus, media }`. `js` est l'état `S` en JSON ; `media` dit, pour chaque numéro de média de
+- `compos` : `{ id, name, parent, at, th, js, mus, media }`. Une tenue porte dans `parent` la compo d'où elle vient : le panneau
+  la déplie juste après sa compo quand celle-ci est ouverte ; si la compo est supprimée, ses tenues remontent dans la rangée. `js` est l'état `S` en JSON ; `media` dit, pour chaque numéro de média de
   cet état, comment le faire renaître : un fichier (`key`), une image de démonstration (`demo`, par son nom) ou un dessin vide
   à sa taille (les traits sont dans l'état) ; `th` est une vignette rendue à part (`thumbNow`).
 - `fichiers` : le fichier d'origine de chaque média importé, sous la clé nom|taille|type|date. Un seul exemplaire, partagé
@@ -87,7 +88,9 @@ réécrit l'état en conséquence, relève `nid` au-dessus des numéros de calqu
 précédente. « tenir » range aussi la composition tenue comme une compo à part (`keepHeld`).
 
 Partage depuis une autre app : le manifeste déclare `share_target` ; `sw.js` reçoit l'envoi (`POST ./partage`), pose les
-fichiers dans le cache `atelier-ando-partage`, puis ouvre l'app avec `?partage=1` ; `receiveShared` les ajoute au montage.
+fichiers dans le cache `atelier-ando-partage`, puis ouvre l'app avec `?partage=1`. N'importe quel site pouvant envoyer un formulaire
+à cette adresse, rien n'entre sans accord : `askShared` montre ce qui est reçu et attend « Ajouter » ; seuls les images, vidéos et
+sons passent (20 au plus). Testé par `_dev/compos_test.py`, envoi piégé compris.
 Raccourcis de l'icône : `?ouvrir=nouvelle`, `?ouvrir=abstraite`, `?ouvrir=compos`.
 
 ## Version installable (site public seulement)
