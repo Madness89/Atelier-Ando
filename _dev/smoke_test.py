@@ -71,6 +71,7 @@ async def run(page_file):
         for wait in (5000, 20000, 45000):  # une machine très lente peut n'avoir encore filmé aucune image
             await pg.click('#eNo'); await pg.evaluate('__a.exportVid()'); await pg.wait_for_timeout(wait)
             await pg.evaluate('__a.stopRec()')
+            await pg.wait_for_selector('#eSave', timeout=60000)  # la durée a pu l'arrêter avant nous : attendre le fichier fini
             real = bytes(await pg.evaluate('(async () => [...new Uint8Array(await __a.blob.arrayBuffer())])()'))
             if real:
                 break

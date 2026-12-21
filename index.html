@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p0ML6o0hddLXn+jZcrT7F9Hm49+EItD9LDZYy3nM/F4=' 'sha256-105o/Y0Zi7XKRRHPssQ6fwb1fTAdA8OhOmJsKWCqdxM='; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; font-src data:; connect-src https://gateway.umami.is; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p0ML6o0hddLXn+jZcrT7F9Hm49+EItD9LDZYy3nM/F4=' 'sha256-j63r18o6wDL68VI9FX/RFjR6zYBXoDZl9Yf19w407cg='; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; font-src data:; connect-src https://gateway.umami.is; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Atelier Ando</title>
 <meta name="claude:search" content="Atelier Ando : un atelier de fusion. Autant d'images et de vidéos que vous voulez, empilées en calques avec mode de fusion (vignettes d'aperçu), opacité, masque, découpe, couleur, vitesse. Par-dessus, une lumière naturelle à la manière d'Ando, déplaçable au doigt, dont l'heure change la couleur. Composition abstraite à l'infini, retour, export image 4K et vidéo.">
@@ -1685,7 +1685,7 @@ async function stopRec() {
   dropPool('rec'); dropPool('reco'); dropPool('snap'); cv.width = W; cv.height = H; $('#exp').disabled = false;
   try { await wake?.release(); } catch {} wake = null;
   if (!BATCH) openSheet('<h2>Vidéo</h2><p class="note">Finalisation…</p>');
-  blob = await r.sink.end(); if (r.mime.includes('mp4')) { try { blob = await fixMp4(blob); } catch {} } bname = `atelier-ando-${Date.now()}.${r.mime.includes('mp4') ? 'mp4' : 'webm'}`;
+  let done = await r.sink.end(); if (r.mime.includes('mp4')) { try { done = await fixMp4(done); } catch {} } blob = done; bname = `atelier-ando-${Date.now()}.${r.mime.includes('mp4') ? 'mp4' : 'webm'}`;
   shareB = blob; if (BATCH) { r.done(blob); return; }
   audience('export-video', { duree_s: Math.round(r.el), format: S.ratio, son: !!r.audio }, 0); const mo = blob.size / 1e6; showResult('vid', `${fmtT(r.el)} · ${mo >= 1000 ? (mo / 1000).toFixed(1) + ' Go' : mo.toFixed(1) + ' Mo'}`);
 }

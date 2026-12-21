@@ -1683,7 +1683,7 @@ async function stopRec() {
   dropPool('rec'); dropPool('reco'); dropPool('snap'); cv.width = W; cv.height = H; $('#exp').disabled = false;
   try { await wake?.release(); } catch {} wake = null;
   if (!BATCH) openSheet('<h2>Vidéo</h2><p class="note">Finalisation…</p>');
-  blob = await r.sink.end(); if (r.mime.includes('mp4')) { try { blob = await fixMp4(blob); } catch {} } bname = `atelier-ando-${Date.now()}.${r.mime.includes('mp4') ? 'mp4' : 'webm'}`;
+  let done = await r.sink.end(); if (r.mime.includes('mp4')) { try { done = await fixMp4(done); } catch {} } blob = done; bname = `atelier-ando-${Date.now()}.${r.mime.includes('mp4') ? 'mp4' : 'webm'}`;
   shareB = blob; if (BATCH) { r.done(blob); return; }
   audience('export-video', { duree_s: Math.round(r.el), format: S.ratio, son: !!r.audio }, 0); const mo = blob.size / 1e6; showResult('vid', `${fmtT(r.el)} · ${mo >= 1000 ? (mo / 1000).toFixed(1) + ' Go' : mo.toFixed(1) + ' Mo'}`);
 }
