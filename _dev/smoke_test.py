@@ -16,6 +16,19 @@ CHROME = os.environ.get('CHROME') or shutil.which('google-chrome') or '/usr/bin/
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required']
 
 
+def mp4_index(v):
+    """Vérifie que la vidéo a un seul index complet au début (ftyp, moov, mdat) ; renvoie la durée écrite, en secondes."""
+    boxes, o = {}, 0
+    while o + 8 <= len(v):
+        n = int.from_bytes(v[o:o + 4], 'big')
+        boxes.setdefault(v[o + 4:o + 8], o)
+        o += n if n >= 8 else len(v)
+    assert list(boxes) == [b'ftyp', b'moov', b'mdat'], f'vidéo sans index complet : {list(boxes)}'
+    m = boxes[b'moov'] + 8
+    at, size = (28, 8) if v[m + 8] else (20, 4)
+    return int.from_bytes(v[m + at + 4:m + at + 4 + size], 'big') / int.from_bytes(v[m + at:m + at + 4], 'big')
+
+
 async def run(page_file):
     errs, net = [], []
     async with async_playwright() as p:
@@ -49,6 +62,21 @@ async def run(page_file):
         await pg.evaluate('__a.exportImg()'); await pg.wait_for_timeout(9000)
         size = await pg.evaluate('__a.blob ? __a.blob.size : 0')
         assert size > 100_000, 'export 4K vide'
+        # vidéo : le fichier livré doit avoir un index complet et sa vraie durée (Google Photos bloquait à 3 s)
+        real = b''
+        for wait in (5000, 20000, 45000):  # une machine très lente peut n'avoir encore filmé aucune image
+            await pg.click('#eNo'); await pg.evaluate('__a.exportVid()'); await pg.wait_for_timeout(wait)
+            await pg.evaluate('__a.stopRec()')
+            real = bytes(await pg.evaluate('(async () => [...new Uint8Array(await __a.blob.arrayBuffer())])()'))
+            if real:
+                break
+        assert real, 'export vidéo vide'
+        if real[4:8] == b'ftyp':
+            mp4_index(real)
+        # la durée se vérifie sur une vidéo fragmentée fixe de 3 s : l'export réel dépend de la vitesse de la machine
+        frag = list((ROOT / '_dev' / 'fixtures' / 'fragments.mp4').read_bytes())
+        dur = mp4_index(bytes(await pg.evaluate('async a => [...new Uint8Array(await (await __a.fixMp4(new Blob([new Uint8Array(a)]))).arrayBuffer())]', frag)))
+        assert abs(dur - 3) < .1, f'durée écrite {dur:.2f} s au lieu de 3 s'
         await b.close()
     assert not errs, '\n'.join(errs)
     assert not net, 'requêtes réseau inattendues : ' + ', '.join(net)
