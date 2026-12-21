@@ -41,7 +41,7 @@ Chaque section est repérée par un commentaire `/* ───────── 
 | moments tenus | `activeMoment`, `withLook`, `wireTenir`, `uiMoment` | une composition gardée de t à t + d sur la ligne de temps ; hors des moments, la composition de base |
 | compos | `DB`, `saveNow`, `loadCompo`, `openCompo`, `newCompo`, `keepHeld`, `saveMenu`, `saveCompos`, `receiveShared` | compositions gardées sur l'appareil, ouverture, partage reçu |
 | composition abstraite | `abstractComp`, `meanLuma` | tirage au hasard, rejet des résultats trop sombres ou brûlés |
-| export | `exportImg`, `exportVid`, `stopRec`, `recSink`, `fixMp4`, `repairVideo`, `save` | 4K, vidéo de toute durée, écrite sur le disque au fil de l'eau |
+| export | `exportImg`, `exportVid`, `stopRec`, `recSink`, `fixMp4`, `shareFiles`, `save` | 4K, vidéo de toute durée, écrite sur le disque au fil de l'eau |
 | départ | `showNews`, `start` | guide des nouveautés, composition de démonstration |
 
 ## L'état (`S`)
@@ -69,6 +69,9 @@ affichée dans `S.moments` et remet l'état d'avant dans `S`. À chaque image, `
 prête son `look` à `S` le temps du dessin (`withLook`), sans toucher aux vidéos ni au son : elles suivent la même
 ligne de temps. Un fondu de 0,9 s fait l'entrée et la sortie. Toucher l'image pendant un moment rend la main à la base.
 
+**Sens des images.** `STR` (préférence de l'appareil) dit si l'app est en « Droit » ou en « Libre ». En Droit, les gestes ne changent pas
+`r` et `abstractComp` ne penche rien. Le quart de tour vit sur le média (`md.turn`, gardé dans la compo) pour suivre chaque tirage.
+
 Les médias eux-mêmes (`media`, une `Map`) restent hors de l'état : ce sont des fichiers de l'appareil.
 
 ## Compos (stockage sur l'appareil)
@@ -90,6 +93,10 @@ précédente. « tenir » range aussi la composition tenue comme une compo à pa
 
 `saveCompos` ouvre chaque compo choisie à son tour, la cale sur son instant `t` (celui de la vignette), la rend et la télécharge, puis
 rouvre la compo de départ. Pendant ce temps, `BATCH` bloque l'enregistrement automatique : rien n'est réécrit dans Compos.
+
+**Film.** `filmOf` réunit les compos en une seule : chaque compo devient un moment (`S.moments`), les médias communs ne sont chargés
+qu'une fois, et `L.t0` est recalculé pour qu'une vidéo présente dans deux plans continue. `FILM` dit quel plan joue ; `filmSound`
+fond les sons et cale en avance les vidéos du plan suivant. L'export est celui d'une vidéo ordinaire.
 
 Le temps : `tickTL` suit la musique, sinon la plus longue vidéo qui joue (`videoClock`). `hearNow` relève l'instant entendu juste avant
 d'ouvrir une autre compo, pour que le son ne saute pas.

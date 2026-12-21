@@ -156,6 +156,12 @@ async def main():
             check('toutes les compos enregistrées en images', len(set(names)) == 2 and all(n.endswith('.png') for n in names) and min(sizes) > 100_000, f'{names} {sizes}')
             check('la compo de départ revient, rien n\'est réécrit', [await pg.evaluate('__a.CUR.id'), await pg.evaluate(SIG)] == was and await pg.evaluate(COUNT) == [2, 3])
             await pg.click('#eNo'); await pg.wait_for_timeout(400)
+            await pg.locator('.fav button').click(); await pg.locator('#bKind .chip', has_text='Un seul film').click(); await pg.locator('#bAll .chip', has_text='Toutes').click()
+            await pg.locator('#bPer .chip', has_text='8 s').click(); await pg.click('#bGo'); await pg.wait_for_selector('#eSave, #bEnd', timeout=240000); await shot(pg, '5-film')
+            film = await pg.evaluate("(async () => { const b = new Uint8Array(await (__a.blob || new Blob()).slice(0, 8).arrayBuffer()); return [String.fromCharCode(...b.slice(4, 8)), __a.blob?.size || 0, __a.FILM, __a.BATCH]; })()")
+            check('un film des deux compos', film[1] > 20_000 and film[2:] == [None, None], str(film))
+            check('après le film, la compo de départ revient', [await pg.evaluate('__a.CUR.id'), await pg.evaluate(SIG)] == was and await pg.evaluate(COUNT) == [2, 3])
+            await pg.click('#eNo'); await pg.wait_for_timeout(400)
             await pg.locator('.cps .x[aria-label^="Supprimer Tenue"]').first.click(); await pg.wait_for_timeout(300); await pg.click('#eDel'); await pg.wait_for_timeout(1500)
             check('suppression : les fichiers encore utilisés restent', await pg.evaluate(COUNT) == [1, 3])
 
