@@ -425,7 +425,7 @@ function installApp() {
 /* Mesure d'audience anonyme (Umami Cloud), sans cookie ni stockage, sans le script d'Umami : l'app envoie elle-même
    ses signaux. Active seulement sur la version publique GitHub Pages, jamais dans Claude ; rien n'est envoyé si le
    visiteur a activé « Ne pas me suivre » (DNT ou GPC). Jamais de contenu créé, jamais de nom de fichier. */
-const AUDIENCE = { endpoint: 'https://gateway.umami.is/api/send', website: '', hosts: ['madness89.github.io', 'atelier.madness-art.com'] };
+const AUDIENCE = { endpoint: 'https://gateway.umami.is/api/send', website: '82e874d1-8335-43c2-b606-7855a7a779f1', hosts: ['madness89.github.io', 'atelier.madness-art.com'] };
 const PAGES = (() => { try { return AUDIENCE.hosts.includes(location.hostname); } catch { return false; } })();
 const audOn = (() => { try { return PAGES && /^[0-9a-f-]{36}$/.test(AUDIENCE.website) && navigator.doNotTrack !== '1' && !navigator.globalPrivacyControl && typeof fetch === 'function'; } catch { return false; } })();
 const audLast = new Map(), audT0 = performance.now();
