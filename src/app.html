@@ -105,6 +105,7 @@ input.hour::-moz-range-track{background:linear-gradient(90deg,#c99a8e,#e9e2d4 40
 .sheet.on{opacity:1;pointer-events:all}
 .sheet>div{width:100%;background:var(--bg);border-top:1px solid var(--line);padding:18px 20px calc(var(--sb) + 18px);display:flex;flex-direction:column;gap:12px}
 .sheet h2{font:italic 400 26px var(--serif)}
+.texte{max-height:70dvh;overflow-y:auto;display:flex;flex-direction:column;gap:13px;padding:4px 2px 6px}.texte p{font:500 17.5px/1.48 var(--serif);color:var(--ink)}.texte .sig{font:italic 400 24px/1.2 var(--serif);margin-top:8px}
 .res{width:100%;max-height:44dvh;object-fit:contain;background:#000;display:block}
 .btns{display:flex;gap:8px}.btns button{flex:1;height:46px;border:1px solid var(--line)}.btns .pri{background:var(--ink);color:#111;border:0}
 .recbar{position:absolute;top:calc(var(--st) + 50px);left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:rgba(17,17,16,.9);border:1px solid var(--line);padding:5px 5px 5px 14px;z-index:7;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}.recbar.on{display:flex}.recbar i{width:8px;height:8px;border-radius:50%;background:#c4442f;animation:pulse 1.6s infinite}@keyframes pulse{50%{opacity:.3}}.recbar button{height:30px;padding:0 12px;border:1px solid var(--line)}
@@ -114,7 +115,7 @@ input[type=file]{display:none}
 </head>
 <body>
 <div class="app">
-<header><button class="brand" id="brand" aria-label="Nouveautés">Atelier Ando<small>n°8</small></button><div class="acts"><button class="t" id="undo">Retour</button><button class="t" id="pathB">Chemin</button><button class="t" id="exp">Exporter</button></div></header>
+<header><button class="brand" id="brand" aria-label="Le texte de l'atelier">Atelier Ando<small>n°8</small></button><div class="acts"><button class="t" id="undo">Retour</button><button class="t" id="pathB">Chemin</button><button class="t" id="exp">Exporter</button></div></header>
 <main id="box"><div class="frame" id="frame" aria-label="Composition. Touchez un calque pour le choisir, faites-le glisser du doigt."><canvas id="cv"></canvas>
 <div class="ov"><svg id="ovs"><polygon id="poly" fill="none" stroke="rgba(233,229,221,.85)" stroke-width="1" points=""/><path id="shp" fill="none" stroke="rgba(233,229,221,.9)" stroke-width="1.2" stroke-dasharray="4 4" d=""/></svg>
 <button class="hd" id="hDel" aria-label="Supprimer le calque"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -1845,7 +1846,22 @@ function showNews() {
   $('#eNo').onclick = closeSheet;
   try { localStorage.setItem('atelier-ando-vu', NEWS_V); } catch {}
 }
-$('#brand').onclick = showNews;
+/* le texte de l'atelier : il s'ouvre en touchant le titre ; les nouveautés restent à un geste */
+const TEXTE = [
+  'Il existe des images qui ne cherchent pas à être vues, mais à être regardées. Elles ne s’imposent pas ; elles attendent. Atelier Ando est né de cette attente.',
+  'Ici, une image n’est jamais seule. Elle en rencontre une autre, se laisse traverser, et de cette rencontre naît une troisième, qu’aucune des deux ne contenait. L’image devient un lieu plutôt qu’un objet : un espace où le silence prend forme.',
+  'Puis vient la lumière. Elle entre par une fente, une fenêtre, un oculus. Elle traverse l’eau, un feuillage, un voile, un éclat d’albâtre, sans jamais montrer ce qu’elle franchit. Elle ne décore pas, elle révèle. Sous son calme, quelque chose vibre, une énergie retenue, comme un souffle avant le geste.',
+  'Le hasard propose des accords. L’œil reconnaît celui qui est juste, et le retient un instant.',
+  'L’atelier s’adresse à ceux qui prennent le temps de sentir, d’explorer, de regarder. Ceux qui savent que la beauté tient souvent à ce qu’on ne montre pas.'
+];
+function showTexte() {
+  openSheet('<h2>Voir par-delà</h2><div class="texte"></div><div class="btns"><button id="eNews">Nouveautés</button><button class="pri" id="eNo">Entrer</button></div>');
+  const box = $('#sheetIn .texte');
+  for (const t of TEXTE) { const q = document.createElement('p'); q.textContent = t; box.append(q); }
+  const sig = document.createElement('p'); sig.className = 'sig'; sig.textContent = 'Voir par-delà.'; box.append(sig);
+  $('#eNo').onclick = closeSheet; $('#eNews').onclick = showNews; audience('texte', null, 60);
+}
+$('#brand').onclick = showTexte;
 async function start() {
   layout(); audience(null);
   if (PAGES && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
