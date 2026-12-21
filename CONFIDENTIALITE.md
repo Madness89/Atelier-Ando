@@ -27,3 +27,8 @@ Qui sont les visiteurs, nommément. C'est voulu : le RGPD l'interdit sans consen
 ## Stockage local
 
 Les favoris restent dans le navigateur de chacun. Ils se suppriment depuis l'app (×) ou en vidant les données du site.
+
+Les compos aussi : leur état, leur vignette et une copie des images, vidéos et musiques qu'elles utilisent sont gardés dans le
+stockage du navigateur, sur l'appareil seulement (IndexedDB). Rien n'est envoyé nulle part. Une compo se supprime depuis l'app
+(×, puis « Supprimer ») ; les fichiers qu'aucune autre compo n'utilise partent avec elle. Vider les données du site efface tout.
+Les fichiers partagés depuis une autre app passent par un cache local du navigateur, vidé dès qu'ils sont dans le montage.

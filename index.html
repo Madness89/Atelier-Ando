@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p0ML6o0hddLXn+jZcrT7F9Hm49+EItD9LDZYy3nM/F4=' 'sha256-hJ0+rcHyyi+PtaLrdh4VPrvUfG0W1GF/4pJ2TCwduQU='; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; font-src data:; connect-src https://gateway.umami.is; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p0ML6o0hddLXn+jZcrT7F9Hm49+EItD9LDZYy3nM/F4=' 'sha256-bUdlikTNbJz42t6YkNueeVomT3Yw2XdR60fq2m2Z6Pk='; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; font-src data:; connect-src https://gateway.umami.is; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Atelier Ando v4</title>
 <meta name="claude:search" content="Atelier Ando v4 : un atelier de fusion. Autant d'images et de vidéos que vous voulez, empilées en calques avec mode de fusion (vignettes d'aperçu), opacité, masque, découpe, couleur, vitesse. Par-dessus, une lumière naturelle à la manière d'Ando, déplaçable au doigt, dont l'heure change la couleur. Composition abstraite à l'infini, retour, export image 4K et vidéo.">
@@ -48,6 +48,7 @@ main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
 .rh{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink);flex:none;margin-top:4px}.rh i{flex:1;height:2px;background:var(--line);position:relative;overflow:hidden}.rh b{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ink)}
 .fav{display:flex;gap:8px;flex:none}.fav input{flex:1;height:36px;background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;font-size:13px;padding:0 2px}.fav button{height:36px;padding:0 14px;border:1px solid var(--line);font-size:13px}
 .favs{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;flex:none}.fv{flex:none;position:relative;width:60px}.fv .ap{display:flex;flex-direction:column;gap:3px;width:60px;font-size:10px;color:var(--soft)}.fv img,.fv .ap span{width:60px;height:75px;object-fit:cover;display:block;background:#1b1b1a}.fv em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fv .x{position:absolute;top:2px;right:2px;width:20px;height:20px;background:rgba(17,17,16,.8);font-size:13px;line-height:1}
+.cps .fv,.cps .fv .ap{width:72px}.cps .fv img,.cps .fv .ap span{width:72px;height:90px}.cps .ap[aria-current=true] img,.cps .ap[aria-current=true] span{outline:1px solid #e3a974;outline-offset:2px}.cps .ap[aria-current=true] em{color:#e3a974}
 .news{display:flex;flex-direction:column;gap:2px;max-height:52dvh;overflow-y:auto}.news div{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.news p{flex:1;font-size:12.5px;color:var(--soft)}.news b{display:block;font-weight:500;color:var(--ink);font-size:13.5px}.news button{flex:none;height:32px;padding:0 12px;border:1px solid var(--line);font-size:12.5px}
 .tool{flex:none;width:60px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 0 4px;color:var(--soft);font-size:10.5px;white-space:nowrap}
 .tool svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round}
@@ -112,7 +113,7 @@ input[type=file]{display:none}
 </head>
 <body>
 <div class="app">
-<header><button class="brand" id="brand" aria-label="Nouveautés">Atelier Ando v4<small>n°7</small></button><div class="acts"><button class="t" id="undo">Retour</button><button class="t" id="pathB">Chemin</button><button class="t" id="exp">Exporter</button></div></header>
+<header><button class="brand" id="brand" aria-label="Nouveautés">Atelier Ando v4<small>n°8</small></button><div class="acts"><button class="t" id="undo">Retour</button><button class="t" id="pathB">Chemin</button><button class="t" id="exp">Exporter</button></div></header>
 <main id="box"><div class="frame" id="frame" aria-label="Composition. Touchez un calque pour le choisir, faites-le glisser du doigt."><canvas id="cv"></canvas>
 <div class="ov"><svg id="ovs"><polygon id="poly" fill="none" stroke="rgba(233,229,221,.85)" stroke-width="1" points=""/><path id="shp" fill="none" stroke="rgba(233,229,221,.9)" stroke-width="1.2" stroke-dasharray="4 4" d=""/></svg>
 <button class="hd" id="hDel" aria-label="Supprimer le calque"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -344,6 +345,7 @@ const MATS = ['Nue', 'Béton', 'Eau'];
 const RATIOS = [['4:5', .8], ['1:1', 1], ['9:16', 9 / 16], ['3:4', .75], ['16:9', 16 / 9]];
 const SPEEDS = [.25, .5, 1, 1.5, 2];
 const IC = {
+  compos: '<rect x="4" y="8" width="12" height="12"/><path d="M8 8V4h12v12h-4" opacity=".5"/>',
   tenir: '<path d="M12 3v18"/><path d="M7.5 8v8M16.5 8v8" opacity=".45"/>',
   melange: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
   masque: '<rect x="3.5" y="3.5" width="17" height="17" rx="1"/><circle cx="12" cy="12" r="5"/>',
@@ -487,7 +489,7 @@ function loadVideo(url, name) {
     v.onerror = () => rej(new Error('vidéo')); v.src = url; v.load();
   });
 }
-function cloneVideo(md) { return loadVideo(md.url, md.name); }
+function cloneVideo(md) { return loadVideo(md.url, md.name).then(c => { c.key = md.key; return c; }); }
 function loadAudio(url, name) {
   return new Promise((res, rej) => {
     const a = new Audio(); a.preload = 'auto'; let done = false;
@@ -566,8 +568,8 @@ function renderDraw(L) {
   for (const st of L.strokes || []) { const t = tmpFor(md), Rr = strokeR(t.getContext('2d'), st, md.w, md.h); for (let i = 0; i < st.p.length; i += 2) Rr.feed(st.p[i], st.p[i + 1]); laid(b, st, t); }
   showDraw(md, null); md.sig = sigOf(L); md.thumb = mkThumb(md.el, md.w, md.h);
 }
-function newDraw() {
-  const A = aspect(), w = A < 1 ? Math.round(1600 * A) : 1600, h = A < 1 ? 1600 : Math.round(1600 / A);
+function newDraw(w0, h0) {
+  const A = aspect(), w = w0 || (A < 1 ? Math.round(1600 * A) : 1600), h = h0 || (A < 1 ? 1600 : Math.round(1600 / A));
   const c = document.createElement('canvas'); c.width = w; c.height = h; const bs = document.createElement('canvas'); bs.width = w; bs.height = h;
   const md = { id: 'm' + nid++, kind: 'draw', el: c, base: bs, w, h, name: 'pastel', ready: true, dirty: true };
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); md.tex = texFrom(c, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -665,7 +667,7 @@ function wireTenir(b) {
     const h = momHold; if (!h) return; momHold = null;
     h.M.d = Math.max(.5, Math.min(Math.max(3, (performance.now() - h.p0) / 1000), h.D - h.M.t));
     S.moments.sort((a, c) => a.t - c.t); commit(); audience('tenir', { duree_s: Math.round(h.M.d) }, 10);
-    toast('Tenu ' + fmtS(h.M.d) + ' à ' + fmtT(h.M.t)); drawStrip(); drawArea(); updOv();
+    toast('Tenu ' + fmtS(h.M.d) + ' à ' + fmtT(h.M.t) + (dbOk ? ' · gardé dans Compos' : '')); keepHeld(h.M); drawStrip(); drawArea(); updOv();
   };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
 }
@@ -876,7 +878,7 @@ function commit(keepAbs) {
   hist.splice(hpos + 1); hist.push({ js, th: '' }); if (hist.length > 80) hist.shift(); hpos = hist.length - 1;
   const e = hist[hpos];
   requestAnimationFrame(() => requestAnimationFrame(() => { try { const c = document.createElement('canvas'); c.width = 56; c.height = Math.round(56 / aspect()); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); e.th = c.toDataURL('image/jpeg', .7); } catch {} }));
-  $('#undo').disabled = hpos < 1;
+  $('#undo').disabled = hpos < 1; scheduleSave();
 }
 function restore(js) {
   snapshotShown(); const o = JSON.parse(js); absBase = null; absManual = false; momCur = null; momSel = null;
@@ -923,7 +925,7 @@ function drawArea() {
     if (vid) tl.append(toolBtn('son', 'Son', () => openPanel('son')), toolBtn('vitesse', 'Vitesse', () => openPanel('vitesse')), toolBtn('gel', L.frozen ? 'Reprendre' : 'Gel', () => { L.frozen = !L.frozen; syncVideos(); commit(); drawArea(); }, L.frozen));
     tl.append(toolBtn('avant', 'Avant', () => move(1)), toolBtn('arriere', 'Arrière', () => move(-1)), ...(drw ? [] : [toolBtn('retourner', 'Retourner', flip)]), toolBtn('dupliquer', 'Dupliquer', duplicate), ...(drw ? [] : [toolBtn('remplacer', 'Remplacer', () => { replaceId = L.id; pickFile(ALLF); })]), toolBtn('supprimer', 'Supprimer', remove));
   } else {
-    tl.append(toolBtn('ajouter', 'Ajouter', () => { replaceId = null; pickFile(ALLF); }), toolBtn('pastel', 'Pastel', addPastel), toolBtn('musique', MUS ? 'Son' : 'Musique', () => MUS ? openPanel('son') : pickMusic()), toolBtn('temps', 'Temps', () => openPanel('temps')), toolBtn('favoris', 'Favoris', () => openPanel('favoris')), toolBtn('forme', 'Forme', () => openPanel('forme')), toolBtn('heure', 'Lumière', () => openPanel('lumiere')), toolBtn('ambiance', 'Ambiance', () => openPanel('ambiance')), toolBtn('matiere', 'Matière', () => openPanel('matiere')), toolBtn('format', 'Format', () => openPanel('format')));
+    tl.append(toolBtn('ajouter', 'Ajouter', () => { replaceId = null; pickFile(ALLF); }), toolBtn('compos', 'Compos', () => openPanel('compos')), toolBtn('pastel', 'Pastel', addPastel), toolBtn('musique', MUS ? 'Son' : 'Musique', () => MUS ? openPanel('son') : pickMusic()), toolBtn('temps', 'Temps', () => openPanel('temps')), toolBtn('favoris', 'Favoris', () => openPanel('favoris')), toolBtn('forme', 'Forme', () => openPanel('forme')), toolBtn('heure', 'Lumière', () => openPanel('lumiere')), toolBtn('ambiance', 'Ambiance', () => openPanel('ambiance')), toolBtn('matiere', 'Matière', () => openPanel('matiere')), toolBtn('format', 'Format', () => openPanel('format')));
   }
   v.append(tl); if (hasTime()) v.append(transport());
   const hw = document.createElement('div'); hw.className = 'hourw';
@@ -936,7 +938,7 @@ function drawArea() {
 }
 function openPanel(k) { panel = k; drawArea(); }
 function closePanel() { panel = null; thumbTok++; commit(); drawStrip(); drawArea(); }
-const TITLES = { melange: 'Mélange', masque: 'Masque', decouper: 'Découper', couleur: 'Couleur', vitesse: 'Vitesse', forme: 'Forme de la lumière', lumiere: 'Lumière', ambiance: 'Ambiance', matiere: 'Matière', format: 'Format', chemin: 'Chemin', temps: 'Temps', son: 'Son', pinceau: 'Pastel', mouvement: 'Mouvement', favoris: 'Favoris' };
+const TITLES = { melange: 'Mélange', masque: 'Masque', decouper: 'Découper', couleur: 'Couleur', vitesse: 'Vitesse', forme: 'Forme de la lumière', lumiere: 'Lumière', ambiance: 'Ambiance', matiere: 'Matière', format: 'Format', chemin: 'Chemin', temps: 'Temps', son: 'Son', pinceau: 'Pastel', mouvement: 'Mouvement', favoris: 'Favoris', compos: 'Compos' };
 function slider(label, min, max, val, fmt, on) {
   const d = document.createElement('label'); d.className = 'sl';
   d.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" value="${val}"><output>${fmt(val)}</output>`;
@@ -1071,6 +1073,29 @@ function drawPanel(area) {
     });
     if (FAV.length) pc.append(row);
     const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Un favori garde la lumière, le rythme et le style de chaque calque (modes, masques, mouvements, couleurs). Il s\'applique ensuite à n\'importe quelles images.' + (favMem ? ' Ici, ils restent le temps de la session.' : ''); pc.append(n);
+  } else if (panel === 'compos') {
+    const f = document.createElement('div'); f.className = 'fav';
+    f.innerHTML = '<input type="text" maxlength="32" placeholder="Nom de la compo" aria-label="Nom de la compo"><button>Enregistrer</button>';
+    const inp = f.querySelector('input'); inp.value = CUR.name || '';
+    f.querySelector('button').onclick = async () => {
+      if (!dbOk) { toast('Ici, le navigateur ne garde pas les compos'); return; }
+      CUR.name = inp.value.trim() || CUR.name || defName(); await saveNow(true); if (!dbOk) return; toast('Compo enregistrée'); audience('compo-enregistree'); if (panel === 'compos') drawArea();
+    };
+    pc.append(f);
+    const row = document.createElement('div'); row.className = 'favs cps';
+    COMPOS.forEach(c => {
+      const b = document.createElement('div'); b.className = 'fv';
+      const ap = document.createElement('button'); ap.className = 'ap'; ap.setAttribute('aria-label', 'Ouvrir ' + c.name); ap.setAttribute('aria-current', c.id === CUR.id);
+      if (typeof c.th === 'string' && c.th.startsWith('data:image/jpeg;base64,')) { const im = document.createElement('img'); im.alt = ''; im.src = c.th; ap.append(im); } else ap.append(document.createElement('span'));
+      const em = document.createElement('em'); em.textContent = c.name; ap.append(em);
+      const x = document.createElement('button'); x.className = 'x'; x.setAttribute('aria-label', 'Supprimer ' + c.name); x.textContent = '×';
+      ap.onclick = () => { if (c.id === CUR.id) toast('Elle est déjà ouverte'); else openCompo(c.id); }; x.onclick = () => askDelete(c); b.append(ap, x); row.append(b);
+    });
+    if (COMPOS.length) { pc.append(row); requestAnimationFrame(() => centerIn(row, row.querySelector('[aria-current=true]'), true)); }
+    pc.append(acts(['Nouvelle composition'], () => newCompo()));
+    const n = document.createElement('p'); n.className = 'note';
+    n.textContent = dbOk ? 'Chaque compo s\'enregistre seule pendant que tu travailles, et revient quand tu rouvres l\'app : images, vidéos, musique, dessins, lumière et moments tenus. « tenir » y range aussi chaque composition tenue. Tout reste sur ce téléphone.' : 'Ici, le navigateur ne permet pas de garder les compos.';
+    pc.append(n);
   } else if (panel === 'son') {
     const rt = document.createElement('div'); rt.className = 'rh'; rt.innerHTML = '<span>Rythme de l\'image</span><i><b id="meter"></b></i>'; pc.append(rt);
     const KS = [0, .5, 1, 1.6]; pc.append(chips(['Immobile', 'Doux', 'Vivant', 'Intense'], Math.max(0, KS.indexOf(S.rhythm.k)), i => S.rhythm.k = KS[i], true));
@@ -1188,16 +1213,16 @@ $('#hFlip').onclick = e => { e.stopPropagation(); flip(); };
 
 /* ───────── import ───────── */
 const DEF_MODES = [5, 9, 2, 8, 4];
-$('#file').onchange = async e => {
-  const files = [...e.target.files]; e.target.value = ''; e.target.accept = ALLF; if (!files.length) return;
+$('#file').onchange = e => { const files = [...e.target.files]; e.target.value = ''; e.target.accept = ALLF; if (files.length) importFiles(files); };
+async function importFiles(files) {
   toast(files.length > 1 ? `${files.length} médias…` : 'Chargement…');
   let n = 0, mus = false, wiped = false; const wipe = !replaceId && S.layers.length > 0 && S.layers.every(l => media.get(l.mid)?.demo);
   for (const f of files) {
     const url = URL.createObjectURL(f), nm = f.name || '';
     const kind = f.type.startsWith('video') || /\.(mp4|mov|m4v|webm|3gp)$/i.test(nm) ? 'vid' : f.type.startsWith('audio') || /\.(mp3|wav|m4a|aac|ogg|oga|flac|opus)$/i.test(nm) ? 'aud' : 'img';
     try {
-      if (kind === 'aud') { audience('musique'); const md = await loadAudio(url, nm); if (MUS) media.get(MUS.mid)?.el.pause(); MUS = { mid: md.id, t0: 0 }; attachAudio(md); TL.T = 0; TL.playing = true; mus = true; continue; }
-      const md = await (kind === 'vid' ? loadVideo(url, nm) : loadImage(url, nm));
+      if (kind === 'aud') { audience('musique'); const md = await loadAudio(url, nm); storeFile(md, f); if (MUS) media.get(MUS.mid)?.el.pause(); MUS = { mid: md.id, t0: 0 }; attachAudio(md); TL.T = 0; TL.playing = true; mus = true; continue; }
+      const md = await (kind === 'vid' ? loadVideo(url, nm) : loadImage(url, nm)); storeFile(md, f);
       if (kind === 'vid') { md.vol = 1; attachAudio(md); }
       if (wipe && !wiped) { S.layers.forEach(l => { const m = media.get(l.mid); if (m) m.gone = true; }); S.layers = []; sel = null; wiped = true; }
       if (replaceId) { const L = S.layers.find(l => l.id === replaceId); if (L) { const old = L.mid; L.mid = md.id; forget(old); if (L.cover) L.s = coverS(L) * L.cm; } replaceId = null; }
@@ -1208,7 +1233,7 @@ $('#file').onchange = async e => {
   if (n) audience('import', { medias: n, images: files.filter(f => !/^(video|audio)/.test(f.type)).length, videos: files.filter(f => f.type.startsWith('video')).length }, 0);
   if (S.layers.filter(l => kindOf(l) === 'vid').length > 6) setTimeout(() => toast('Beaucoup de vidéos : ton téléphone peut ralentir'), 1600);
   if (n || mus) { if (n) snapshot(); if (hasMediaTime()) TL.playing = true; syncMedia(true); commit(); panel = null; drawStrip(); drawArea(); updOv(); toast(mus && !n ? 'Musique ajoutée' : n > 1 ? `${n} calques ajoutés` : mus ? 'Calque et musique ajoutés' : 'Calque ajouté'); }
-};
+}
 
 /* ───────── gestes ───────── */
 const pts = new Map(); let G = null;
@@ -1525,15 +1550,229 @@ $('#exp').onclick = exportMenu;
 $('#undo').onclick = undo;
 $('#pathB').onclick = () => { panel = panel === 'chemin' ? null : 'chemin'; drawArea(); };
 
+/* ───────── compos ───────── */
+/* Chaque composition vit sur l'appareil (IndexedDB « atelier-ando ») : son état en JSON, sa vignette, et les fichiers
+   d'origine de ses médias (store « fichiers », un seul exemplaire par fichier, partagé entre compos). Elle s'enregistre
+   seule peu après chaque changement et quand l'app passe en arrière-plan ; la dernière ouverte revient au lancement.
+   « tenir » range aussi chaque composition tenue comme une compo à part. Rien ne quitte l'appareil. */
+const DB = (() => {
+  let p = null;
+  const open = () => p || (p = new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open('atelier-ando', 1);
+      r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('compos')) d.createObjectStore('compos', { keyPath: 'id' }); if (!d.objectStoreNames.contains('fichiers')) d.createObjectStore('fichiers'); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('base bloquée'));
+    } catch (e) { rej(e); }
+  }));
+  const run = (st, mode, fn) => open().then(d => new Promise((res, rej) => {
+    const t = d.transaction(st, mode), q = fn(t.objectStore(st));
+    t.oncomplete = () => res(q ? q.result : undefined); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('abandon'));
+  }));
+  return { get: (st, k) => run(st, 'readonly', s => s.get(k)), put: (st, v, k) => run(st, 'readwrite', s => k === undefined ? s.put(v) : s.put(v, k)), del: (st, k) => run(st, 'readwrite', s => s.delete(k)), all: st => run(st, 'readonly', s => s.getAll()), keys: st => run(st, 'readonly', s => s.getAllKeys()) };
+})();
+const CK = 'atelier-ando-ouverte', LIGHT0 = { ...S.light };
+let CUR = { id: null, name: '', sig: '' }, COMPOS = [], dbOk = typeof indexedDB !== 'undefined', saveT = 0, saving = null, opening = false, stored = null, persistAsked = false, fileWarned = false;
+const fileKey = f => [f.name || '', f.size, f.type || '', f.lastModified || 0].join('|');
+const newCid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const defName = () => { try { return new Date().toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return 'Compo'; } };
+const compoMus = () => MUS ? { mid: MUS.mid, t0: MUS.t0 || 0 } : null;
+const sigNow = () => stateJS() + '|' + JSON.stringify(compoMus()) + '|' + [...media.values()].filter(m => m.kind === 'vid' || m.kind === 'aud').map(m => m.id + ':' + (m.vol ?? 1)).join(',');
+function midsOf(st, mus) { const s = new Set(); for (const L of st.layers || []) s.add(L.mid); for (const M of st.moments || []) for (const L of M.look?.layers || []) s.add(L.mid); if (mus) s.add(mus.mid); return s; }
+const ownMedia = () => [...midsOf(S, MUS)].some(mid => { const md = media.get(mid); return md && !md.demo; });
+function mediaEntries(mids) {
+  const out = {};
+  for (const mid of mids) {
+    const md = media.get(mid); if (!md) continue;
+    if (md.kind === 'draw') out[mid] = { kind: 'draw', w: md.w, h: md.h };
+    else if (md.demo) out[mid] = { kind: 'img', demo: true, name: md.name };
+    else if (md.key) out[mid] = { kind: md.kind, key: md.key, name: md.name, clone: !!md.clone, vol: md.vol ?? 1 };
+  }
+  return out;
+}
+/* vignette rendue à part (la composition elle-même, ou une composition tenue), même si un moment passe à l'écran */
+function thumbNow(m) {
+  try {
+    const w = 144, h = Math.max(8, Math.round(144 / aspect())), out = pool('thumbOut', w, h, 1)[0], px = new Uint8Array(w * h * 4);
+    withLook(m || null, () => { updateVideos(); renderAll(w, h, 'thumb', out.f, 0, performance.now() / 1000, null); });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, out.f); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), id = x.createImageData(w, h);
+    for (let y = 0; y < h; y++) id.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    x.putImageData(id, 0, 0); return c.toDataURL('image/jpeg', .74);
+  } catch { return ''; }
+}
+/* le fichier d'origine d'un média, gardé une seule fois pour toutes les compos qui s'en servent */
+async function storeFile(md, f) {
+  md.key = fileKey(f); if (!dbOk) return;
+  try {
+    if (!stored) stored = new Set(await DB.keys('fichiers'));
+    if (stored.has(md.key)) return;
+    if (!persistAsked) { persistAsked = true; try { navigator.storage?.persist?.().catch(() => {}); } catch {} }
+    await DB.put('fichiers', { blob: f, type: f.type || '', name: f.name || '' }, md.key); stored.add(md.key);
+  } catch (e) { if (!fileWarned) { fileWarned = true; toast(e && e.name === 'QuotaExceededError' ? 'Plus assez de place pour garder ce fichier dans la compo' : 'Ce fichier ne pourra pas être gardé dans la compo'); } }
+}
+function scheduleSave() { if (!dbOk || opening) return; clearTimeout(saveT); saveT = setTimeout(() => { saveNow(); }, 1200); }
+async function saveNow(force) {
+  clearTimeout(saveT); saveT = 0;
+  if (!dbOk || opening) return;
+  while (saving) await saving;
+  const sig = sigNow();
+  if (!force && (sig === CUR.sig || (!CUR.id && !ownMedia()))) return;
+  saving = (async () => {
+    const st = JSON.parse(stateJS()), mus = compoMus();
+    if (!CUR.id) { CUR.id = newCid(); CUR.name = CUR.name || defName(); }
+    const r = { id: CUR.id, name: CUR.name, at: Date.now(), th: thumbNow(), js: JSON.stringify(st), mus, media: mediaEntries(midsOf(st, mus)) };
+    try {
+      await DB.put('compos', r); CUR.sig = sig; COMPOS = [r, ...COMPOS.filter(c => c.id !== r.id)];
+      try { localStorage.setItem(CK, r.id); } catch {}
+      if (panel === 'compos' && !(document.activeElement && document.activeElement.matches('.fav input'))) drawArea();
+    } catch { dbOk = false; toast('Les compos ne peuvent plus être gardées ici'); }
+  })();
+  try { await saving; } finally { saving = null; }
+}
+/* « tenir » : la composition tenue devient aussi une compo à part, avec sa vignette prise à l'instant du geste */
+async function keepHeld(M) {
+  if (!dbOk) return; const th = thumbNow(M);
+  const st = { ratio: S.ratio, layers: M.look.layers, light: M.look.light, len: S.len, rhythm: S.rhythm, moments: [] }, mus = compoMus();
+  const r = { id: newCid(), name: 'Tenue ' + fmtT(M.t), at: Date.now(), th, js: JSON.stringify(st), mus, media: mediaEntries(midsOf(st, mus)) };
+  try { await DB.put('compos', r); COMPOS = [r, ...COMPOS]; audience('compo-tenue', null, 5); if (panel === 'compos') drawArea(); } catch {}
+}
+function dropMedia(pred) {
+  const live = new Set([...media.values()].filter(m => !pred(m)).map(m => m.url));
+  for (const [id, md] of [...media]) {
+    if (!pred(md)) continue;
+    try { if (md.kind === 'vid' || md.kind === 'aud') { md.el.pause(); md.el.removeAttribute('src'); md.el.load(); } } catch {}
+    try { md.gain?.disconnect(); md.src?.disconnect(); } catch {}
+    if (md.tex) gl.deleteTexture(md.tex);
+    if (md.url && md.url.startsWith('blob:') && !live.has(md.url)) URL.revokeObjectURL(md.url);
+    media.delete(id);
+  }
+}
+function clearCaches() {
+  for (const e of TR.values()) [e.c, e.a, e.b].forEach(x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); }); TR.clear();
+  for (const e of BG.values()) [e.a, e.b].forEach(x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); }); BG.clear();
+}
+/* rouvre une compo : ses médias renaissent depuis leurs fichiers, puis l'état reprend avec de nouveaux numéros */
+async function loadCompo(r) {
+  opening = true; clearTimeout(saveT);
+  try {
+    const map = new Map(), taken = new Set(), urls = new Map(); let miss = 0;
+    for (const [mid, e] of Object.entries(r.media || {})) {
+      try {
+        let md = null;
+        if (e.kind === 'draw') md = newDraw(e.w, e.h);
+        else if (e.demo) {
+          md = [...media.values()].find(m => m.demo && m.name === e.name) || null;
+          if (!md) { const d = (typeof DEMO_IMAGES !== 'undefined' ? DEMO_IMAGES : []).find(x => x[0] === e.name); if (!d) throw new Error('démo'); md = await loadImage(d[1], e.name); md.demo = true; }
+        } else {
+          md = [...media.values()].find(m => e.key && m.key === e.key && m.kind === e.kind && !m.clone === !e.clone && (e.kind === 'img' || !taken.has(m.id))) || null;
+          if (!md) {
+            let u = urls.get(e.key);
+            if (!u) { const f = await DB.get('fichiers', e.key); if (!f || !f.blob) throw new Error('fichier'); u = { url: URL.createObjectURL(f.blob), keep: false }; urls.set(e.key, u); }
+            if (e.kind !== 'img') u.keep = true;
+            md = await (e.kind === 'vid' ? loadVideo(u.url, e.name) : e.kind === 'aud' ? loadAudio(u.url, e.name) : loadImage(u.url, e.name));
+            md.key = e.key; md.clone = !!e.clone;
+          }
+          if (e.kind !== 'img') { md.vol = e.vol ?? 1; attachAudio(md); }
+        }
+        md.gone = false; taken.add(md.id); map.set(mid, md.id);
+      } catch { miss++; }
+    }
+    for (const u of urls.values()) if (!u.keep) URL.revokeObjectURL(u.url);
+    const o = JSON.parse(r.js), fix = Ls => (Ls || []).filter(L => map.has(L.mid)).map(L => { L.mid = map.get(L.mid); return L; });
+    o.layers = fix(o.layers); o.moments = (o.moments || []).map(M => { M.look.layers = fix(M.look.layers); return M; });
+    let mx = 0; const bump = id => { const m = /^[a-z](\d+)$/.exec(id || ''); if (m) mx = Math.max(mx, +m[1]); };
+    o.layers.forEach(L => bump(L.id)); o.moments.forEach(M => { bump(M.id); M.look.layers.forEach(L => bump(L.id)); }); nid = Math.max(nid, mx + 1);
+    const mus = r.mus && map.has(r.mus.mid) ? { mid: map.get(r.mus.mid), t0: r.mus.t0 || 0 } : null;
+    if (MUS && (!mus || MUS.mid !== mus.mid)) media.get(MUS.mid)?.el.pause();
+    sel = null; replaceId = null; momHold = null;
+    restore(JSON.stringify(o)); MUS = mus;
+    const keep = new Set(map.values()); dropMedia(m => !keep.has(m.id)); clearCaches();
+    hist.length = 0; hpos = -1; TL.T = 0; TL.playing = true; syncMedia(true);
+    CUR = { id: r.id, name: r.name || '', sig: '' }; commit(); CUR.sig = sigNow();
+    try { localStorage.setItem(CK, r.id); } catch {}
+    drawStrip(); drawArea(); updOv();
+    return miss;
+  } finally { opening = false; }
+}
+async function openCompo(id) {
+  if (opening) return;
+  toast('Ouverture…'); await saveNow();
+  let r = null; try { r = await DB.get('compos', id); } catch {}
+  if (!r) { toast('Cette compo est introuvable'); return; }
+  try { const miss = await loadCompo(r); toast(miss ? miss + ' média' + (miss > 1 ? 's' : '') + ' introuvable' + (miss > 1 ? 's' : '') : 'Compo ouverte'); audience('compo-ouverte', null, 5); }
+  catch { toast('Cette compo ne s\'ouvre pas'); }
+}
+async function newCompo() {
+  if (opening) return; await saveNow();
+  snapshotShown(); absBase = null; absManual = false; momCur = null; momSel = null; momHold = null; sel = null; panel = null; replaceId = null;
+  if (MUS) { media.get(MUS.mid)?.el.pause(); MUS = null; }
+  S.layers = []; S.moments = []; Object.assign(S.light, LIGHT0); S.len = 15; S.rhythm = { k: 1, every: 0 };
+  dropMedia(() => true); clearCaches(); hist.length = 0; hpos = -1; TL.T = 0;
+  CUR = { id: null, name: '', sig: '' }; try { localStorage.removeItem(CK); } catch {}
+  layout(); syncMedia(true); commit(); CUR.sig = sigNow(); drawStrip(); drawArea(); updOv();
+  const h = $('#hint'); h.textContent = 'Nouvelle composition : touchez Ajouter'; h.classList.add('on'); setTimeout(hideHint, 3500);
+  audience('compo-nouvelle', null, 5);
+}
+function askDelete(c) {
+  openSheet('<h2>Supprimer cette compo ?</h2><p class="note"></p><div class="btns"><button id="eNo">Garder</button><button class="pri" id="eDel">Supprimer</button></div>');
+  $('#sheetIn .note').textContent = '« ' + c.name + ' » disparaîtra de ce téléphone, avec ses fichiers s\'ils ne servent à aucune autre compo.';
+  $('#eNo').onclick = closeSheet; $('#eDel').onclick = () => { closeSheet(); deleteCompo(c.id); };
+}
+async function deleteCompo(id) {
+  try { await DB.del('compos', id); } catch { toast('Suppression impossible'); return; }
+  COMPOS = COMPOS.filter(c => c.id !== id);
+  if (id === CUR.id) { CUR.id = null; CUR.name = ''; try { localStorage.removeItem(CK); } catch {} }
+  toast('Compo supprimée'); if (panel === 'compos') drawArea(); gcFiles();
+}
+/* les fichiers qu'aucune compo ni l'écran n'utilisent plus sont effacés */
+async function gcFiles() {
+  if (!dbOk) return;
+  try {
+    const keep = new Set(); for (const c of await DB.all('compos')) for (const e of Object.values(c.media || {})) if (e.key) keep.add(e.key);
+    for (const k of await DB.keys('fichiers')) if (!keep.has(k) && ![...media.values()].some(m => m.key === k)) { await DB.del('fichiers', k); stored?.delete(k); }
+  } catch {}
+}
+async function listCompos() { try { COMPOS = (await DB.all('compos')).filter(c => c && typeof c.id === 'string' && typeof c.js === 'string').sort((a, b) => (b.at || 0) - (a.at || 0)); } catch { dbOk = false; } }
+async function resume() {
+  if (!dbOk) return false;
+  let id = null; try { id = localStorage.getItem(CK); } catch {}
+  if (!id) return false;
+  try {
+    const r = await DB.get('compos', id); if (!r) return false;
+    const miss = await loadCompo(r);
+    if (!S.layers.length && !MUS) { CUR = { id: null, name: '', sig: '' }; return false; }
+    if (miss) toast(miss + ' média' + (miss > 1 ? 's' : '') + ' introuvable' + (miss > 1 ? 's' : ''));
+    return true;
+  } catch { CUR = { id: null, name: '', sig: '' }; return false; }
+}
+/* « Partager vers Atelier Ando » : le service worker a posé les fichiers reçus dans un cache ; ils entrent dans le montage */
+async function receiveShared() {
+  try { const q = new URLSearchParams(location.search); q.delete('partage'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); } catch {}
+  if (!('caches' in window)) return;
+  try {
+    const c = await caches.open('atelier-ando-partage'), files = [];
+    for (const k of await c.keys()) {
+      const r = await c.match(k);
+      if (r) { const b = await r.blob(); let n = ''; try { n = decodeURIComponent(r.headers.get('X-Nom') || ''); } catch {} files.push(new File([b], n || 'partage', { type: b.type || '', lastModified: Date.now() })); }
+      await c.delete(k);
+    }
+    if (files.length) { audience('partage', { medias: files.length }, 0); await importFiles(files); }
+  } catch { toast('Le partage n\'a pas pu s\'ouvrir'); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
+window.addEventListener('pagehide', () => { saveNow(); });
+
 /* ───────── messages ───────── */
 let tt0; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt0); tt0 = setTimeout(() => t.classList.remove('on'), 1500); }
 function hideHint() { $('#hint').classList.remove('on'); }
 
 /* ───────── départ ───────── */
-const NEWS_V = 'n7.5';
+const NEWS_V = 'n8';
 function showNews() {
   const items = [
     ...(PAGES && !standalone() ? [['Installer l\'app', 'Atelier Ando sur ton écran d\'accueil, avec son icône, en plein écran, même hors connexion.', () => { closeSheet(); installApp(); }]] : []),
+    ['Compos', 'Tes compositions s\'enregistrent seules et reviennent quand tu rouvres l\'app. Outil « Compos » : les retrouver, les nommer, en commencer une nouvelle. Chaque « tenir » y est gardé.', () => { closeSheet(); select(null); openPanel('compos'); }],
+    ...(PAGES ? [['Partager vers Atelier Ando', 'Depuis Google Photos ou la galerie : Partager, puis Atelier Ando. La photo ou la vidéo arrive dans ton montage. Un appui long sur l\'icône ouvre aussi une nouvelle composition, la composition abstraite ou tes compos.', null]] : []),
     ['Composition abstraite', 'Elle ne puise plus que dans les images et vidéos de ton montage : une image supprimée ne revient plus.', () => { closeSheet(); select(null); }],
     ['Tenir', 'Une composition abstraite te plaît ? Touche « tenir » : elle reste 3 s sur la vidéo qui continue, puis tout revient comme avant. Reste appuyé pour plus long.', () => { closeSheet(); select(null); }],
     ['Pastel', 'Dessine au doigt : pastel gras, craie, arcs, ronds. Tuile « Pastel » dans la bande.', () => { closeSheet(); addPastel(); }],
@@ -1555,26 +1794,37 @@ $('#brand').onclick = showNews;
 async function start() {
   layout(); audience(null);
   if (PAGES && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  const ms = [];
-  for (const [n, u] of DEMO_IMAGES) { try { const m = await loadImage(u, n); m.demo = true; ms.push(m); } catch {} }
-  const by = n => ms.find(m => m.name === n) || ms[0];
-  if (ms.length) {
-    S.layers = [
-      newLayer(by('surf').id, { mode: 0 }),
-      newLayer(by('arche').id, { mode: 9, op: 1, mask: 6, msoft: .8 }),
-      newLayer(by('faisceau').id, { mode: 4, op: .8 })
-    ];
+  const q = new URLSearchParams(location.search), ouvrir = q.get('ouvrir');
+  if (dbOk) { try { await DB.keys('compos'); } catch { dbOk = false; } }
+  /* la dernière compo ouverte revient telle qu'elle a été laissée ; sinon la composition de démonstration */
+  const resumed = ouvrir !== 'nouvelle' && await resume();
+  if (!resumed && ouvrir !== 'nouvelle') {
+    const ms = [];
+    for (const [n, u] of DEMO_IMAGES) { try { const m = await loadImage(u, n); m.demo = true; ms.push(m); } catch {} }
+    const by = n => ms.find(m => m.name === n) || ms[0];
+    if (ms.length) {
+      S.layers = [
+        newLayer(by('surf').id, { mode: 0 }),
+        newLayer(by('arche').id, { mode: 9, op: 1, mask: 6, msoft: .8 }),
+        newLayer(by('faisceau').id, { mode: 4, op: .8 })
+      ];
+    }
   }
-  layout(); commit(); drawStrip(); drawArea();
+  if (!resumed) { layout(); commit(); CUR.sig = sigNow(); drawStrip(); drawArea(); }
+  listCompos().then(() => { if (panel === 'compos') drawArea(); setTimeout(gcFiles, 8000); });
   /* arrivée par la porte secrète de La visite (madness-art.com) : l'Atelier répond à « passe par la lumière » */
   const porte = /(?:^|[?&])utm_medium=porte-secrete(?:&|$)/.test(location.search), d0 = porte ? 5200 : 0;
   if (porte) { const su = $('#seuil'); su.textContent = 'Tu es passé par la lumière.'; setTimeout(() => su.classList.add('on'), 500); setTimeout(() => su.classList.remove('on'), 4200); }
-  const h = $('#hint'); h.textContent = 'Touchez un calque pour le choisir, glissez pour le déplacer'; setTimeout(() => { h.classList.add('on'); setTimeout(hideHint, 4200); }, d0);
+  const h = $('#hint'); h.textContent = resumed ? 'Ta composition est revenue, telle que tu l\'as laissée' : ouvrir === 'nouvelle' ? 'Nouvelle composition : touchez Ajouter' : 'Touchez un calque pour le choisir, glissez pour le déplacer'; setTimeout(() => { h.classList.add('on'); setTimeout(hideHint, 4200); }, d0);
+  /* raccourcis de l'icône et partage depuis une autre app */
+  if (ouvrir === 'compos') openPanel('compos');
+  if (ouvrir === 'abstraite') setTimeout(() => abstractComp(), 700);
+  if (q.has('partage')) receiveShared();
   let seen = null; try { seen = localStorage.getItem('atelier-ando-vu'); } catch {}
   if (seen !== NEWS_V) setTimeout(showNews, porte ? 5600 : 700);
   requestAnimationFrame(loop);
 }
-window.__a = { S, media, get sel() { return sel; }, select, abstractComp, openPanel, closePanel, undo, commit, hist, get hpos() { return hpos; }, compose, finish, pool, exportImg, layout, get blob() { return blob; }, RY, get FAV() { return FAV; }, applyFav, showNews, get rec() { return rec; }, stopRec, TL, get MUS() { return MUS; }, get ac() { return ac; }, tlDur, lw, addPastel, BR, renderDraw, syncMedia, get momCur() { return momCur; }, get absBase() { return absBase; }, exportVid };
+window.__a = { S, media, get sel() { return sel; }, select, abstractComp, openPanel, closePanel, undo, commit, hist, get hpos() { return hpos; }, compose, finish, pool, exportImg, layout, get blob() { return blob; }, RY, get FAV() { return FAV; }, applyFav, showNews, get rec() { return rec; }, stopRec, TL, get MUS() { return MUS; }, get ac() { return ac; }, tlDur, lw, addPastel, BR, renderDraw, syncMedia, get momCur() { return momCur; }, get absBase() { return absBase; }, exportVid, get CUR() { return CUR; }, get COMPOS() { return COMPOS; }, get dbOk() { return dbOk; }, saveNow, openCompo, newCompo, deleteCompo, importFiles, listCompos };
 start();
 })();
 </script>
