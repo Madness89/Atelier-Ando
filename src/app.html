@@ -1886,13 +1886,17 @@ async function start() {
   /* arrivée par la porte secrète de La visite (madness-art.com) : l'Atelier répond à « passe par la lumière » */
   const porte = /(?:^|[?&])utm_medium=porte-secrete(?:&|$)/.test(location.search), d0 = porte ? 5200 : 0;
   if (porte) { const su = $('#seuil'); su.textContent = 'Tu es passé par la lumière.'; setTimeout(() => su.classList.add('on'), 500); setTimeout(() => su.classList.remove('on'), 4200); }
-  const h = $('#hint'); h.textContent = resumed ? 'Ta composition est revenue, telle que tu l\'as laissée' : ouvrir === 'nouvelle' ? 'Nouvelle composition : touchez Ajouter' : 'Touchez un calque pour le choisir, glissez pour le déplacer'; setTimeout(() => { h.classList.add('on'); setTimeout(hideHint, 4200); }, d0);
+  /* la première fois qu'on passe la porte, le texte de l'atelier suit la phrase ; le guide attend l'ouverture suivante */
+  let texteVu = null; try { texteVu = localStorage.getItem('atelier-ando-texte'); } catch {}
+  const seuilTexte = porte && !texteVu;
+  if (seuilTexte) setTimeout(() => { showTexte(); try { localStorage.setItem('atelier-ando-texte', '1'); } catch {} }, 4700);
+  const h = $('#hint'); h.textContent = resumed ? 'Ta composition est revenue, telle que tu l\'as laissée' : ouvrir === 'nouvelle' ? 'Nouvelle composition : touchez Ajouter' : 'Touchez un calque pour le choisir, glissez pour le déplacer'; if (!seuilTexte) setTimeout(() => { h.classList.add('on'); setTimeout(hideHint, 4200); }, d0);
   /* raccourcis de l'icône et partage depuis une autre app */
   if (ouvrir === 'compos') openPanel('compos');
   if (ouvrir === 'abstraite') setTimeout(() => abstractComp(), 700);
   if (q.has('partage')) receiveShared();
   let seen = null; try { seen = localStorage.getItem('atelier-ando-vu'); } catch {}
-  if (seen !== NEWS_V && !q.has('partage')) setTimeout(showNews, porte ? 5600 : 700);
+  if (seen !== NEWS_V && !q.has('partage') && !seuilTexte) setTimeout(showNews, porte ? 5600 : 700);
   requestAnimationFrame(loop);
 }
 window.__a = { S, media, get sel() { return sel; }, select, abstractComp, openPanel, closePanel, undo, commit, hist, get hpos() { return hpos; }, compose, finish, pool, exportImg, layout, get blob() { return blob; }, RY, get FAV() { return FAV; }, applyFav, showNews, get rec() { return rec; }, stopRec, TL, get MUS() { return MUS; }, get ac() { return ac; }, tlDur, lw, addPastel, BR, renderDraw, syncMedia, get momCur() { return momCur; }, get absBase() { return absBase; }, exportVid, get CUR() { return CUR; }, get COMPOS() { return COMPOS; }, get dbOk() { return dbOk; }, saveNow, openCompo, newCompo, deleteCompo, importFiles, listCompos };

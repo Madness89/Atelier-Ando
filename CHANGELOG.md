@@ -4,6 +4,7 @@ Chaque numéro correspond à une version de l'app « Atelier Ando » (appelée �
 
 | Version | Date | Changements |
 |---|---|---|
+| n°8.6 | 21/12/2026 | Arrivée par la porte secrète de La visite, la première fois : « Tu es passé par la lumière. », puis le texte « Voir par-delà » ; le guide des nouveautés attend l'ouverture suivante |
 | n°8.5 | 21/12/2026 | Le texte de l'atelier, « Voir par-delà » (« Il existe des images qui ne cherchent pas à être vues… », jusqu'à « Voir par-delà. ») s'ouvre en touchant le titre ; les Nouveautés restent à un geste depuis ce texte et s'ouvrent toujours seules à chaque nouvelle version |
 | n°8.4 | 21/12/2026 | Le nom affiché devient « Atelier Ando », comme l'icône de l'app installée ; le numéro de version reste à côté |
 | n°8.3 | 21/12/2026 | Composition abstraite : tout peut apparaître et se mélanger. Pli (un calque sur sept environ), Amorce (environ un tirage sur trois), bords doux et silhouette des vidéos rejoignent les modes, masques, mouvements, lumières, ambiances et matières déjà tirés. Un pli ou un mouvement posé à la main suit son média dans chaque tirage ; une Amorce réglée à la main reste. Le guide d'ouverture ne garde que l'indispensable : installer l'app, Pli et Amorce, Compos, confidentialité |
