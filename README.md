@@ -1,4 +1,4 @@
-# Atelier Ando v4
+# Atelier Ando
 
 Atelier de fusion d'images et de vidéos, sous une lumière naturelle à la manière de Tadao Ando.
 On empile autant de médias qu'on veut en calques (modes de fusion, masques, mouvements, temps).

@@ -1,9 +1,10 @@
 # Historique
 
-Chaque numéro correspond à une version de l'artefact Claude « Atelier Ando v4 ».
+Chaque numéro correspond à une version de l'app « Atelier Ando » (appelée « Atelier Ando v4 » jusqu'au n°8.3).
 
 | Version | Date | Changements |
 |---|---|---|
+| n°8.4 | 21/12/2026 | Le nom affiché devient « Atelier Ando », comme l'icône de l'app installée ; le numéro de version reste à côté |
 | n°8.3 | 21/12/2026 | Composition abstraite : tout peut apparaître et se mélanger. Pli (un calque sur sept environ), Amorce (environ un tirage sur trois), bords doux et silhouette des vidéos rejoignent les modes, masques, mouvements, lumières, ambiances et matières déjà tirés. Un pli ou un mouvement posé à la main suit son média dans chaque tirage ; une Amorce réglée à la main reste. Le guide d'ouverture ne garde que l'indispensable : installer l'app, Pli et Amorce, Compos, confidentialité |
 | n°8.2 | 21/12/2026 | Pli : un calque (image, vidéo ou dessin) se replie sur lui-même le long d'un axe vertical ou horizontal, côté gardé au choix, couture nette ou fondue ; il passe dans les favoris et reste dans la composition abstraite. Amorce (Matière) : chaleur et noirs levés, halo autour des clairs, lueur ambrée qui entre par un bord et dérive lentement, grain d'argent ; se combine avec Béton ou Eau |
 | n°8.1 | 21/12/2026 | Partage : ce qui arrive d'une autre app attend « Ajouter » (un autre site ne peut plus glisser un fichier dans la compo) ; seuls images, vidéos et sons. Les tenues se rangent sous la compo d'où elles viennent et se déplient à côté d'elle. Test des compos ajouté à la vérification automatique |
