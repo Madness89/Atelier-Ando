@@ -52,6 +52,8 @@ _dev/build.py         construit index.html et dist/artefact.html depuis src/
 _dev/check.py         garde-fou de sécurité (règles R1 à R10)
 _dev/smoke_test.py    test de fumée dans un vrai navigateur
 _dev/pwa_test.py      test de la version installable et du hors-ligne
+_dev/compos_test.py   test des compos : fermeture et réouverture, tenir, partage, raccourcis
+_dev/fixtures/        images et vidéo neutres pour les tests (aucune œuvre)
 _dev/logo.py          dessine le logo et les icônes
 _dev/REGLES.md        registre des règles et de leur origine
 docs/ARCHITECTURE.md  comment l'app est construite

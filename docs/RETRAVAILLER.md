@@ -5,7 +5,8 @@
 1. Travailler sur une branche, jamais directement sur `main`.
 2. Modifier **seulement** `src/app.html` (ou `src/demo.js`, `src/fonts/`), puis lancer `python3 _dev/build.py`.
 3. Lancer `python3 _dev/check.py` : il doit dire « tout est conforme ».
-4. Lancer `python3 _dev/smoke_test.py`, puis regarder les captures dans `_dev/captures/`.
+4. Lancer `python3 _dev/smoke_test.py` et `python3 _dev/compos_test.py`, puis regarder les captures dans `_dev/captures/`.
+   Le second ferme et rouvre l'app pour vérifier que les compos reviennent, et teste le partage (avec un envoi piégé).
 5. Ouvrir une demande de fusion. La vérification `verify` doit être verte avant de fusionner.
 6. Une fois fusionnée dans `main`, la version publique se met à jour seule.
 7. Pour la version Claude : republier `dist/artefact.html` sur l'artefact.

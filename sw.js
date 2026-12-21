@@ -3,13 +3,13 @@
    Il ne touche qu'aux fichiers du site : la mesure d'audience et le reste passent sans lui.
    « Partager vers Atelier Ando » : il reçoit les fichiers envoyés par une autre app (Google Photos, galerie),
    les pose dans un cache local, puis ouvre l'app, qui les ajoute au montage. Rien ne sort de l'appareil. */
-const CACHE = 'atelier-ando-6677d4c9db87', SHARE = 'atelier-ando-partage';
+const CACHE = 'atelier-ando-d0cb50f33118', SHARE = 'atelier-ando-partage';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-48.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== SHARE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 async function receive(req) {
   try {
-    const fd = await req.formData(), files = fd.getAll('media').filter(f => f && typeof f !== 'string'), c = await caches.open(SHARE);
+    const fd = await req.formData(), files = fd.getAll('media').filter(f => f && typeof f !== 'string' && /^(image|video|audio)\//.test(f.type || '')).slice(0, 20), c = await caches.open(SHARE);
     for (const k of await c.keys()) await c.delete(k);
     let i = 0;
     for (const f of files) await c.put('./partage/' + i++, new Response(f, { headers: { 'Content-Type': f.type || 'application/octet-stream', 'X-Nom': encodeURIComponent(f.name || '') } }));
