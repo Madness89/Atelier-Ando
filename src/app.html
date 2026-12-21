@@ -108,6 +108,8 @@ input.hour::-moz-range-track{background:linear-gradient(90deg,#c99a8e,#e9e2d4 40
 .texte{max-height:70dvh;overflow-y:auto;display:flex;flex-direction:column;gap:13px;padding:4px 2px 6px}.texte p{font:500 17.5px/1.48 var(--serif);color:var(--ink)}.texte .sig{font:italic 400 24px/1.2 var(--serif);margin-top:8px}
 .res{width:100%;max-height:44dvh;object-fit:contain;background:#000;display:block}
 .btns{display:flex;gap:8px}.btns button{flex:1;height:46px;border:1px solid var(--line)}.btns .pri{background:var(--ink);color:#111;border:0}
+.veil{position:absolute;inset:0;z-index:6;display:none}.veil.on{display:block}
+.pk .ap{opacity:.45}.pk .ap[aria-pressed=true]{opacity:1}.pk .ap[aria-pressed=true] img,.pk .ap[aria-pressed=true] span{outline:1px solid #e3a974;outline-offset:2px}.cps.pk{padding:4px 3px}
 .recbar{position:absolute;top:calc(var(--st) + 50px);left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:rgba(17,17,16,.9);border:1px solid var(--line);padding:5px 5px 5px 14px;z-index:7;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}.recbar.on{display:flex}.recbar i{width:8px;height:8px;border-radius:50%;background:#c4442f;animation:pulse 1.6s infinite}@keyframes pulse{50%{opacity:.3}}.recbar button{height:30px;padding:0 12px;border:1px solid var(--line)}
 .toast{position:absolute;top:calc(var(--st) + 52px);left:0;right:0;text-align:center;font:italic 16px var(--serif);opacity:0;transition:opacity .4s;pointer-events:none;z-index:8;text-shadow:0 1px 8px #000}.toast.on{opacity:1}
 input[type=file]{display:none}
@@ -127,6 +129,7 @@ input[type=file]{display:none}
   <div class="strip" id="strip"></div>
   <div class="area" id="area"></div>
 </section>
+<div class="veil" id="veil"></div>
 <div class="recbar" id="recbar" role="status"><i></i><span id="rect">00:00</span><button id="recStop">Arrêter</button></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div id="sheetIn"></div></div>
@@ -653,11 +656,23 @@ function rhythmStep() {
 }
 setInterval(rhythmStep, 16);
 function tickRhythm() { const m = document.getElementById('meter'); if (m) { m.style.width = Math.min(100, RY.lvl * 160) + '%'; m.style.opacity = .35 + .65 * RY.pulse; } }
-function onBeat() { const ev = S.rhythm?.every || 0; if (ev && RY.beats % ev === 0 && !DS && !G && !rec?.stopping && !momCur && !momHold) abstractComp(true); }
-function tickTL(dt) {
+function onBeat() { const ev = S.rhythm?.every || 0; if (ev && RY.beats % ev === 0 && !DS && !G && !(BATCH && !rec) && !rec?.stopping && !momCur && !momHold) abstractComp(true); }
+/* sans musique, la plus longue vidéo qui joue donne l'heure : l'app suit le son, jamais l'inverse, même quand l'appareil ralentit */
+function videoClock(T) {
+  let best = null, bd = 0;
+  for (const L of S.layers) { const md = media.get(L.mid), d = md?.kind === 'vid' && !L.frozen ? mdur(md) : 0; if (d > bd && !md.el.paused && !md.el.seeking && md.el.readyState > 2) { bd = d; best = [L, md]; } }
+  if (!best) return null;
+  const [L, md] = best, sp = L.speed || 1, d = bd / sp, t = (L.t0 || 0) + md.el.currentTime / sp;
+  return L.loop === false ? t : t + Math.max(0, Math.round((T - t) / d)) * d;
+}
+/* l'instant exact de ce qu'on entend, juste avant un changement qui recale les médias */
+function hearNow() { const mm = MUS && media.get(MUS.mid), v = mm ? (mm.el.paused || mm.el.seeking ? null : MUS.t0 + mm.el.currentTime) : videoClock(TL.T); if (v !== null && TL.playing) TL.T = v; }
+function tickTL(gap) {
+  const dt = gap > 2 ? .25 : gap;
   if (!TL.playing || TL.scrub) return;
   const mm = MUS && media.get(MUS.mid), d = mdur(mm);
-  if (mm && !mm.el.paused && !mm.el.seeking && TL.T >= MUS.t0 && TL.T < MUS.t0 + d - .05) TL.T = MUS.t0 + mm.el.currentTime; else TL.T += dt;
+  if (mm && !mm.el.paused && !mm.el.seeking && TL.T >= MUS.t0 && TL.T < MUS.t0 + d - .05) TL.T = MUS.t0 + mm.el.currentTime;
+  else { const v = videoClock(TL.T + dt); TL.T = v !== null && (gap > 2 || Math.abs(v - TL.T - dt) < .35) ? v : TL.T + dt; }
   const D = tlDur(); if (TL.T >= D) { TL.T %= D; syncMedia(true); }
 }
 
@@ -854,8 +869,8 @@ function loop(t) {
   const timed = hasTime();
   const busy = rec || fade > 0 || !!momCur || !!momHold || t - lastAct < 1500 || [3, 4, 5, 7].includes(S.light.shape) || (timed && TL.playing) || S.layers.some(l => l.fx && (l.fxAnim > 0 || l.fx === 3)) || S.layers.some(l => !l.frozen && kindOf(l) === 'vid');
   if (!busy && t - lastDraw < 80) return;
-  const dtr = Math.min(.25, (t - last) / 1000), dt = Math.min(.1, dtr); last = t; lastDraw = t;
-  if (timed) tickTL(dtr);
+  const gap = Math.max(0, (t - last) / 1000), dtr = Math.min(.25, gap), dt = Math.min(.1, dtr); last = t; lastDraw = t;
+  if (timed) tickTL(gap);
   const mo = activeMoment(); if ((mo ? mo.id : null) !== momCur) momSwitch(mo);
   withLook(mo, () => {
   tickRhythm();
@@ -1111,12 +1126,14 @@ function drawPanel(area) {
     const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Le calque se replie sur lui-même le long d\'un axe, comme une feuille ou un coffrage. Couture : de la jointure nette au fondu.'; pc.append(n);
   } else if (panel === 'compos') {
     const f = document.createElement('div'); f.className = 'fav';
-    f.innerHTML = '<input type="text" maxlength="32" placeholder="Nom de la compo" aria-label="Nom de la compo"><button>Enregistrer</button>';
+    f.innerHTML = '<input type="text" maxlength="32" placeholder="Nom de la compo" aria-label="Nom de la compo"><button aria-label="Enregistrer en image ou en vidéo">Enregistrer</button>';
     const inp = f.querySelector('input'); inp.value = CUR.name || '';
     f.querySelector('button').onclick = async () => {
       if (!dbOk) { toast('Ici, le navigateur ne garde pas les compos'); return; }
-      CUR.name = inp.value.trim() || CUR.name || defName(); await saveNow(true); if (!dbOk) return; toast('Compo enregistrée'); audience('compo-enregistree'); if (panel === 'compos') drawArea();
+      CUR.name = inp.value.trim() || CUR.name || defName(); if (S.layers.length) await saveNow(true); if (!dbOk) return; if (!COMPOS.length) { toast('Ajoute d\'abord une image'); return; } audience('compo-enregistree'); if (panel === 'compos') drawArea(); saveMenu();
     };
+    /* le nom se garde seul, un peu après : redessiner tout de suite avalerait le toucher sur le bouton */
+    inp.addEventListener('change', () => { CUR.name = inp.value.trim() || CUR.name; if (CUR.id) { CUR.sig = ''; scheduleSave(); } });
     pc.append(f);
     const known = new Set(COMPOS.map(c => c.id)), isTop = c => !c.parent || !known.has(c.parent);
     const fam = CUR.parent && known.has(CUR.parent) ? CUR.parent : CUR.id, kids = id => COMPOS.filter(c => c.parent === id && id);
@@ -1138,7 +1155,7 @@ function drawPanel(area) {
     if (row.children.length) { pc.append(row); requestAnimationFrame(() => centerIn(row, row.querySelector('[aria-current=true]'), true)); }
     pc.append(acts(['Nouvelle composition'], () => newCompo()));
     const n = document.createElement('p'); n.className = 'note';
-    n.textContent = dbOk ? 'Chaque compo s\'enregistre seule pendant que tu travailles, et revient quand tu rouvres l\'app : images, vidéos, musique, dessins, lumière et moments tenus. « tenir » range chaque composition tenue sous la compo d\'où elle vient. Tout reste sur ce téléphone.' : 'Ici, le navigateur ne permet pas de garder les compos.';
+    n.textContent = dbOk ? '« Enregistrer » met une compo, plusieurs ou toutes dans tes téléchargements, en image ou en vidéo. Dans l\'app, chaque compo se garde seule et revient quand tu rouvres : images, vidéos, musique, dessins, lumière et moments tenus. « tenir » range chaque composition tenue sous la compo d\'où elle vient. Tout reste sur ce téléphone.' : 'Ici, le navigateur ne permet pas de garder les compos.';
     pc.append(n);
   } else if (panel === 'son') {
     const rt = document.createElement('div'); rt.className = 'rh'; rt.innerHTML = '<span>Rythme de l\'image</span><i><b id="meter"></b></i>'; pc.append(rt);
@@ -1439,7 +1456,7 @@ function abstractComp(quiet) {
 }
 
 /* ───────── export ───────── */
-let downloads = null; try { window.claude?.use?.('downloads')?.then(d => downloads = d).catch(() => {}); } catch {}
+let downloads = null, BATCH = null; try { window.claude?.use?.('downloads')?.then(d => downloads = d).catch(() => {}); } catch {}
 const okM = m => window.MediaRecorder && MediaRecorder.isTypeSupported(m);
 const vmime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(okM);
 const amime = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus'].find(okM);
@@ -1450,11 +1467,12 @@ $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
 const DURS = [['8 s', 8], ['30 s', 30], ['1 min', 60], ['5 min', 300], ['15 min', 900], ['1 h', 3600], ['Libre', 0]];
 const LMODES = ['Fixe', 'Avance', 'Journée entière'];
 let vKey = null, vLight = 1, wake = null;
-const durList = () => hasTime() ? [['Piste', -1], ...DURS] : DURS;
+const PISTE = ['Piste', -1], durList = () => hasTime() ? [PISTE, ...DURS] : DURS;
 const durCur = () => { const l = durList(); return l.find(d => d[0] === (vKey ?? (hasTime() ? 'Piste' : '8 s'))) || l[0]; };
 function exportMenu() {
   if (rec) return;
-  openSheet(`<h2>Exporter</h2><div class="btns"><button class="pri" id="eImg">Image 4K</button></div><p class="note">Vidéo : durée</p><div id="eDur"></div><p class="note">Lumière pendant la vidéo</p><div id="eLt"></div><div class="btns"><button id="eVid" ${vmime ? '' : 'disabled'}>Lancer la vidéo</button></div><p class="note">Pendant l'enregistrement, vous continuez à composer : chaque geste est filmé. « Libre » tourne jusqu'à ce que vous touchiez Arrêter. L'enregistrement part de l'endroit où vous en êtes${hasMediaTime() ? ', son compris' : ''}. « Piste » dure un tour complet de la ligne de temps.</p><div class="btns"><button id="eNo">Fermer</button></div>`);
+  openSheet(`<h2>Exporter</h2><div class="btns"><button class="pri" id="eImg">Image 4K</button></div><p class="note">Vidéo : durée</p><div id="eDur"></div><p class="note">Lumière pendant la vidéo</p><div id="eLt"></div><div class="btns"><button id="eVid" ${vmime ? '' : 'disabled'}>Lancer la vidéo</button></div><p class="note">Pendant l'enregistrement, vous continuez à composer : chaque geste est filmé. « Libre » tourne jusqu'à ce que vous touchiez Arrêter. L'enregistrement part de l'endroit où vous en êtes${hasMediaTime() ? ', son compris' : ''}. « Piste » dure un tour complet de la ligne de temps.</p><div class="btns"><button id="eRep">Réparer une vidéo</button><button id="eNo">Fermer</button></div>`);
+  $('#eRep').onclick = repairVideo;
   { const l = durList(); $('#eDur').append(chips(l.map(d => d[0]), l.indexOf(durCur()), i => vKey = l[i][0])); } $('#eLt').append(chips(LMODES, vLight, i => vLight = i));
   $('#eImg').onclick = exportImg; $('#eVid').onclick = exportVid; $('#eNo').onclick = closeSheet;
   if (PAGES) {
@@ -1471,7 +1489,7 @@ const fmtT = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.
 async function recSink(type) {
   try {
     const root = await navigator.storage.getDirectory();
-    try { for await (const [n] of root.entries()) if (n.startsWith('rec-')) await root.removeEntry(n).catch(() => {}); } catch {}
+    try { for await (const [n] of root.entries()) if (n.startsWith('rec-') && !(BATCH && +n.slice(4) >= BATCH.t0)) await root.removeEntry(n).catch(() => {}); } catch {}
     const fh = await root.getFileHandle('rec-' + Date.now(), { create: true }), ws = await fh.createWritable(); let q = Promise.resolve();
     return { disk: true, add: b => { q = q.then(() => ws.write(b)).catch(() => {}); }, end: async () => { await q; await ws.close(); return new Blob([await fh.getFile()], { type }); } };
   } catch { const ch = []; return { disk: false, add: b => ch.push(b), end: async () => new Blob(ch, { type }) }; }
@@ -1484,19 +1502,20 @@ function showResult(kind, info) {
 async function exportImg() {
   const A = aspect(); let w, h; if (A > 1.01) { w = 3840; h = Math.round(3840 / A); } else if (A < .99) { h = 3840; w = Math.round(3840 * A); } else { w = h = 3200; }
   const mx = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_TEXTURE_SIZE)); const k = Math.min(1, mx / Math.max(w, h)); w = Math.floor(w * k); h = Math.floor(h * k);
-  openSheet('<h2>Image 4K</h2><p class="note">Développement…</p>');
+  if (!BATCH) openSheet('<h2>Image 4K</h2><p class="note">Développement…</p>');
   await new Promise(r => setTimeout(r, 30));
-  paused = true;
+  paused = true; blob = null;
   try {
     cv.width = w; cv.height = h; updateVideos();
     renderAll(w, h, 'exp', null, 0, performance.now() / 1000, null);
     blob = await new Promise(r => cv.toBlob(r, 'image/png')); bname = `atelier-ando-${Date.now()}.png`;
   } finally { dropPool('exp'); dropPool('expo'); cv.width = W; cv.height = H; paused = false; }
+  if (BATCH) return blob;
   if (blob) { showResult('img'); audience('export-image', { format: S.ratio, calques: S.layers.length }, 0); } else { closeSheet(); toast('Export impossible'); }
 }
-async function exportVid() {
+async function exportVid(o) {
   if (rec || !vmime) return;
-  const ent = durCur(), dur = ent[1] === -1 ? tlDur() : ent[1], lm = vLight;
+  const d0 = BATCH ? o.dur : durCur()[1], dur = d0 === -1 ? tlDur() : d0, lm = BATCH ? 0 : vLight;
   /* l'enregistrement part de l'instant en cours : le son et les vidéos continuent sans saut */
   if (hasTime() && !TL.playing) { TL.playing = true; syncMedia(true); document.querySelectorAll('[data-play]').forEach(b => b.innerHTML = playIcon()); }
   const wantA = !!(ac && recDest && hasMediaTime() && amime); if (wantA && ac.state !== 'running') { try { await ac.resume(); } catch {} }
@@ -1518,12 +1537,13 @@ async function exportVid() {
       else hh = lm === 1 ? r.h0 + .0015 * r.el : .02 + .96 * Math.min(1, r.el / 600);
       Lt.hour = r.setH = clamp(hh, 0, 1);
     }
-    $('#rect').textContent = fmtT(r.el) + (dur ? ' / ' + fmtT(dur) : '');
-    if (dur && r.el >= dur) stopRec();
+    $('#rect').textContent = (BATCH ? BATCH.label + ' · ' : '') + fmtT(r.el) + (dur ? ' / ' + fmtT(dur) : '');
+    if ((dur && r.el >= dur) || BATCH?.stop) stopRec();
   };
-  rec = r; $('#exp').disabled = true; $('#rect').textContent = '00:00'; $('#recbar').classList.add('on');
+  rec = r; const out = BATCH ? new Promise(ok => r.done = ok) : null; $('#exp').disabled = true; $('#rect').textContent = BATCH ? BATCH.label : '00:00'; $('#recbar').classList.add('on');
   try { wake = await navigator.wakeLock?.request('screen'); } catch { wake = null; }
   mr.start(1000);
+  return out;
 }
 /* Chrome livre une vidéo « en fragments » : l'index du début est vide, la durée y est fausse, et les images sont décrites
    par petits morceaux tout au long du fichier. Google Photos n'en voit alors que 3 s et refuse de la modifier. Ici, on relit
@@ -1604,21 +1624,37 @@ async function fixMp4(b) {
 }
 async function stopRec() {
   const r = rec; if (!r || r.stopping) return; r.stopping = true;
-  $('#recbar').classList.remove('on');
+  if (!BATCH) $('#recbar').classList.remove('on');
   try { r.mr.stop(); } catch {}
   await r.stopped;
   rec = null; if (!r.manual && r.lm > 0) S.light.hour = r.h0;
   dropPool('rec'); dropPool('reco'); dropPool('snap'); cv.width = W; cv.height = H; $('#exp').disabled = false;
   try { await wake?.release(); } catch {} wake = null;
-  openSheet('<h2>Vidéo</h2><p class="note">Finalisation…</p>');
+  if (!BATCH) openSheet('<h2>Vidéo</h2><p class="note">Finalisation…</p>');
   blob = await r.sink.end(); if (r.mime.includes('mp4')) { try { blob = await fixMp4(blob); } catch {} } bname = `atelier-ando-${Date.now()}.${r.mime.includes('mp4') ? 'mp4' : 'webm'}`;
+  if (BATCH) { r.done(blob); return; }
   audience('export-video', { duree_s: Math.round(r.el), format: S.ratio, son: !!r.audio }, 0); const mo = blob.size / 1e6; showResult('vid', `${fmtT(r.el)} · ${mo >= 1000 ? (mo / 1000).toFixed(1) + ' Go' : mo.toFixed(1) + ' Mo'}`);
 }
-$('#recStop').onclick = stopRec;
+$('#recStop').onclick = () => { if (BATCH) BATCH.stop = true; stopRec(); };
 document.addEventListener('visibilitychange', () => { if (!rec) return; try { if (document.hidden) { if (rec.mr.state === 'recording') rec.mr.pause(); } else { rec.lastT = performance.now(); if (rec.mr.state === 'paused') rec.mr.resume(); } } catch {} });
-async function save() {
-  if (downloads) { try { await downloads.save({ filename: bname, data: blob }); toast('Enregistré'); return; } catch (e) { if (e?.code === 'declined') return; } }
-  const a = document.createElement('a'); a.href = burl; a.download = bname; document.body.append(a); a.click(); a.remove();
+async function saveFile(b, name) {
+  if (downloads) { try { await downloads.save({ filename: name, data: b }); return true; } catch (e) { if (e?.code === 'declined') return false; } }
+  const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3e5);
+  return true;
+}
+async function save() { if (await saveFile(blob, bname) && downloads) toast('Enregistré'); }
+/* une vidéo exportée avant la n°8.7 garde ses fragments : on lui écrit son index complet, sans réexporter */
+function repairVideo() {
+  const f = document.createElement('input'); f.type = 'file'; f.accept = 'video/*'; f.id = 'repF'; f.hidden = true; $('#sheetIn').append(f);
+  f.onchange = async () => {
+    const v = f.files[0]; if (!v) return;
+    openSheet('<h2>Réparer une vidéo</h2><p class="note">Lecture du fichier…</p>');
+    let b = null; try { b = await fixMp4(v); } catch {}
+    if (!b || b === v) { openSheet('<h2>Réparer une vidéo</h2><p class="note" id="repN"></p><div class="btns"><button class="pri" id="eNo">Fermer</button></div>'); $('#repN').textContent = b ? 'Rien à réparer : cette vidéo n\'a pas le défaut des 3 secondes.' : 'Cette vidéo ne peut pas être réparée ici.'; $('#eNo').onclick = closeSheet; return; }
+    blob = b.type ? b : new Blob([b], { type: 'video/mp4' }); bname = (v.name || 'video').replace(/\.[^.]*$/, '') + '-reparee.mp4'; audience('video-reparee', null, 0);
+    showResult('vid', 'Réparée. L\'original reste intact : enregistre cette copie.');
+  };
+  f.click();
 }
 $('#exp').onclick = exportMenu;
 $('#undo').onclick = undo;
@@ -1684,17 +1720,17 @@ async function storeFile(md, f) {
     await DB.put('fichiers', { blob: f, type: f.type || '', name: f.name || '' }, md.key); stored.add(md.key);
   } catch (e) { if (!fileWarned) { fileWarned = true; toast(e && e.name === 'QuotaExceededError' ? 'Plus assez de place pour garder ce fichier dans la compo' : 'Ce fichier ne pourra pas être gardé dans la compo'); } }
 }
-function scheduleSave() { if (!dbOk || opening) return; clearTimeout(saveT); saveT = setTimeout(() => { saveNow(); }, 1200); }
+function scheduleSave() { if (!dbOk || opening || BATCH) return; clearTimeout(saveT); saveT = setTimeout(() => { saveNow(); }, 1200); }
 async function saveNow(force) {
   clearTimeout(saveT); saveT = 0;
-  if (!dbOk || opening) return;
+  if (!dbOk || opening || BATCH) return;
   while (saving) await saving;
   const sig = sigNow();
   if (!force && (sig === CUR.sig || (!CUR.id && !ownMedia()))) return;
   saving = (async () => {
     const st = JSON.parse(stateJS()), mus = compoMus();
     if (!CUR.id) { CUR.id = newCid(); CUR.name = CUR.name || defName(); }
-    const r = { id: CUR.id, name: CUR.name, parent: CUR.parent || null, at: Date.now(), th: thumbNow(), js: JSON.stringify(st), mus, media: mediaEntries(midsOf(st, mus)) };
+    const r = { id: CUR.id, name: CUR.name, parent: CUR.parent || null, at: Date.now(), t: TL.T, th: thumbNow(), js: JSON.stringify(st), mus, media: mediaEntries(midsOf(st, mus)) };
     try {
       await DB.put('compos', r); CUR.sig = sig; COMPOS = [r, ...COMPOS.filter(c => c.id !== r.id)];
       try { localStorage.setItem(CK, r.id); } catch {}
@@ -1708,7 +1744,7 @@ async function keepHeld(M) {
   if (!dbOk) return; const th = thumbNow(M);
   if (!CUR.id && ownMedia()) await saveNow(true);   // la compo d'où vient la tenue existe avant elle
   const st = { ratio: S.ratio, layers: M.look.layers, light: M.look.light, len: S.len, rhythm: S.rhythm, moments: [] }, mus = compoMus();
-  const r = { id: newCid(), name: 'Tenue ' + fmtT(M.t), parent: CUR.parent || CUR.id || null, at: Date.now(), th, js: JSON.stringify(st), mus, media: mediaEntries(midsOf(st, mus)) };
+  const r = { id: newCid(), name: 'Tenue ' + fmtT(M.t), parent: CUR.parent || CUR.id || null, at: Date.now(), t: M.t, th, js: JSON.stringify(st), mus, media: mediaEntries(midsOf(st, mus)) };
   try { await DB.put('compos', r); COMPOS = [r, ...COMPOS]; audience('compo-tenue', null, 5); if (panel === 'compos') drawArea(); } catch {}
 }
 function dropMedia(pred) {
@@ -1729,6 +1765,7 @@ function clearCaches() {
 /* rouvre une compo : ses médias renaissent depuis leurs fichiers, puis l'état reprend avec de nouveaux numéros */
 async function loadCompo(r) {
   opening = true; clearTimeout(saveT);
+  const heard = new Set(S.layers.filter(L => kindOf(L) === 'vid').map(L => L.mid)); if (MUS) heard.add(MUS.mid);
   try {
     const map = new Map(), taken = new Set(), urls = new Map(); let miss = 0;
     for (const [mid, e] of Object.entries(r.media || {})) {
@@ -1760,11 +1797,12 @@ async function loadCompo(r) {
     const mus = r.mus && map.has(r.mus.mid) ? { mid: map.get(r.mus.mid), t0: r.mus.t0 || 0 } : null;
     if (MUS && (!mus || MUS.mid !== mus.mid)) media.get(MUS.mid)?.el.pause();
     sel = null; replaceId = null; momHold = null;
-    restore(JSON.stringify(o)); MUS = mus;
+    hearNow(); restore(JSON.stringify(o)); MUS = mus;
     const keep = new Set(map.values()); dropMedia(m => !keep.has(m.id)); clearCaches();
-    hist.length = 0; hpos = -1; TL.T = 0; TL.playing = true; syncMedia(true);
+    /* la même vidéo ou la même musique : le son continue là où il en est ; sinon, la compo part de son début */
+    hist.length = 0; hpos = -1; if ([...keep].some(id => heard.has(id))) { hearNow(); TL.T %= tlDur(); } else { TL.T = 0; TL.playing = true; } syncMedia(true);
     CUR = { id: r.id, name: r.name || '', sig: '', parent: typeof r.parent === 'string' ? r.parent : null }; commit(); CUR.sig = sigNow();
-    try { localStorage.setItem(CK, r.id); } catch {}
+    if (!BATCH) try { if (r.id) localStorage.setItem(CK, r.id); else localStorage.removeItem(CK); } catch {}
     drawStrip(); drawArea(); updOv();
     return miss;
   } finally { opening = false; }
@@ -1787,6 +1825,74 @@ async function newCompo() {
   layout(); syncMedia(true); commit(); CUR.sig = sigNow(); drawStrip(); drawArea(); updOv();
   const h = $('#hint'); h.textContent = 'Nouvelle composition : touchez Ajouter'; h.classList.add('on'); setTimeout(hideHint, 3500);
   audience('compo-nouvelle', null, 5);
+}
+/* ───────── enregistrer des compos ───────── */
+/* Une, plusieurs ou toutes, en image 4K ou en vidéo : chaque compo est ouverte à son tour, rendue, puis enregistrée dans les
+   téléchargements. À la fin, la compo de départ revient là où elle en était. Rien n'est réécrit dans Compos pendant ce temps. */
+const BDUR = [PISTE, ...DURS.filter(d => d[1] && d[1] <= 900)];
+let bKind = 0, bDur = 1;
+const compoT = r => { if (typeof r.t === 'number') return r.t; const m = /^Tenue (?:(\d+):)?(\d+):(\d+)$/.exec(r.name || ''); return m ? (+(m[1] || 0) * 60 + +m[2]) * 60 + +m[3] : 0; };
+function saveMenu() {
+  if (rec || BATCH || opening) return;
+  const pick = new Set(COMPOS.some(c => c.id === CUR.id) ? [CUR.id] : COMPOS.map(c => c.id));
+  openSheet('<h2>Enregistrer mes compos</h2><div class="favs cps pk"></div><div id="bAll"></div><div id="bKind"></div><div id="bDur"></div><p class="note" id="bNote"></p><div class="btns"><button id="eNo">Fermer</button><button class="pri" id="bGo"></button></div>');
+  const box = $('#sheetIn .pk');
+  const show = () => {
+    const n = pick.size, d = BDUR[bDur][1], vid = bKind === 1;
+    box.querySelectorAll('.ap').forEach(b => b.setAttribute('aria-pressed', pick.has(b.dataset.c)));
+    $('#bDur').hidden = !vid; $('#bGo').disabled = !n; $('#bGo').textContent = n ? 'Enregistrer ' + n + (vid ? ' vidéo' : ' image') + (n > 1 ? 's' : '') : 'Choisis une compo';
+    $('#bNote').textContent = (vid ? 'Chaque vidéo se filme en temps réel' + (d > 0 && n ? ' : environ ' + fmtT(n * (d + 2)) + ' en tout' : '') + '. Garde l\'app ouverte. ' : 'En 4K, au moment montré par la vignette. ') + (n > 1 ? 'Si le navigateur demande à télécharger plusieurs fichiers, accepte.' : '');
+  };
+  for (const c of COMPOS) {
+    const w = document.createElement('div'), b = document.createElement('button'), em = document.createElement('em'); w.className = 'fv'; b.className = 'ap'; b.dataset.c = c.id; b.setAttribute('aria-label', 'Choisir ' + c.name);
+    if (typeof c.th === 'string' && c.th.startsWith('data:image/jpeg;base64,')) { const im = document.createElement('img'); im.alt = ''; im.src = c.th; b.append(im); } else b.append(document.createElement('span'));
+    em.textContent = c.name; b.append(em); b.onclick = () => { if (!pick.delete(c.id)) pick.add(c.id); show(); }; w.append(b); box.append(w);
+  }
+  $('#bAll').append(acts(['Toutes', 'Aucune'], i => { pick.clear(); if (i === 0) COMPOS.forEach(c => pick.add(c.id)); show(); }));
+  $('#bKind').append(chips(vmime ? ['Image 4K', 'Vidéo'] : ['Image 4K'], vmime ? bKind : 0, i => { bKind = i; show(); }));
+  $('#bDur').append(chips(BDUR.map(d => d[0]), bDur, i => { bDur = i; show(); }));
+  $('#eNo').onclick = closeSheet; $('#bGo').onclick = () => { closeSheet(); saveCompos(COMPOS.filter(c => pick.has(c.id)).map(c => c.id), bKind === 1 && !!vmime, BDUR[bDur][1]); };
+  show();
+}
+/* place la compo ouverte à l'instant t, vidéos prêtes à l'image ; l'élan laisse les traînées et la silhouette se former */
+async function cueCompo(t, lead) {
+  const nap = ms => new Promise(r => setTimeout(r, ms)), vids = () => S.layers.map(L => media.get(L.mid)).filter(m => m?.kind === 'vid');
+  const ready = async () => { for (let i = 0; i < 60 && vids().some(m => m.el.seeking || m.el.readyState < 2); i++) await nap(50); };
+  t = Math.min(t, Math.max(0, tlDur() - .1)); TL.playing = false; TL.T = Math.max(0, t - lead); syncMedia(true); await ready();
+  if (hasTime() && lead && t > 0) { TL.playing = true; syncMedia(true); for (let i = 0; i < 80 && TL.T < t && TL.T >= t - lead - .5; i++) await nap(50); TL.playing = false; TL.T = t; syncMedia(true); await ready(); }
+  await nap(150);
+}
+async function saveCompos(ids, vid, dur) {
+  if (!ids.length || rec || BATCH || opening) return;
+  await saveNow();
+  const back = { id: CUR.id, name: CUR.name, parent: CUR.parent, js: stateJS(), mus: compoMus(), media: mediaEntries(midsOf(S, MUS)) }, T0 = TL.T, play0 = TL.playing, vol0 = master ? master.gain.value : 1, names = new Set();
+  const job = BATCH = { t0: Date.now(), stop: false, label: '' }; let ok = 0, ko = 0, lock = null;
+  $('#veil').classList.add('on'); $('#recbar').classList.add('on'); try { if (!vid) lock = await navigator.wakeLock?.request('screen'); } catch {}
+  try {
+    for (let i = 0; i < ids.length && !job.stop; i++) {
+      job.label = (i + 1) + ' / ' + ids.length; $('#rect').textContent = (vid ? 'Vidéo ' : 'Image ') + job.label;
+      try {
+        const r = await DB.get('compos', ids[i]); if (!r) throw new Error('compo');
+        if (r.id !== CUR.id) await loadCompo(r);
+        if (!S.layers.length) throw new Error('vide');
+        if (master && !vid) master.gain.value = 0;
+        await cueCompo(vid && dur === -1 ? 0 : compoT(r), vid ? 0 : 1.5); if (job.stop) break;
+        const b = await (vid ? exportVid({ dur }) : exportImg()); if (job.stop) break; if (!b || !b.size) throw new Error('export');
+        const base = 'atelier-ando-' + ((r.name || 'compo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'compo'); let nm = base; for (let k = 2; names.has(nm); k++) nm = base + '-' + k; names.add(nm);
+        if (!await saveFile(b, nm + (vid ? (b.type.includes('mp4') ? '.mp4' : '.webm') : '.png'))) break;
+        ok++; await new Promise(x => setTimeout(x, 400));
+      } catch { ko++; }
+    }
+  } finally {
+    try { if (CUR.id !== back.id || stateJS() !== back.js) await loadCompo(back); } catch { toast('Rouvre ta compo depuis Compos'); }
+    TL.T = T0; TL.playing = play0; syncMedia(true); if (master) master.gain.value = vol0; document.querySelectorAll('[data-play]').forEach(b => b.innerHTML = playIcon());
+    BATCH = null; $('#veil').classList.remove('on'); $('#recbar').classList.remove('on'); try { await lock?.release(); } catch {}
+  }
+  const what = vid ? 'vidéo' : 'image', pl = n => n > 1 ? 's' : '';
+  if (ok) audience('compos-enregistrees', { genre: what, nombre: ok }, 0);
+  openSheet('<h2>Enregistrer mes compos</h2><p class="note" id="bEnd"></p><div class="btns"><button class="pri" id="eNo">Fermer</button></div>');
+  $('#bEnd').textContent = (ok ? ok + ' ' + what + pl(ok) + ' dans tes téléchargements.' : 'Rien n\'a été enregistré.') + (ko ? ' ' + ko + ' compo' + pl(ko) + ' n\'' + (ko > 1 ? 'ont' : 'a') + ' pas pu être rendue' + pl(ko) + '.' : '') + (job.stop ? ' Arrêté à ta demande.' : '');
+  $('#eNo').onclick = closeSheet;
 }
 function askDelete(c) {
   openSheet('<h2>Supprimer cette compo ?</h2><p class="note"></p><div class="btns"><button id="eNo">Garder</button><button class="pri" id="eDel">Supprimer</button></div>');
@@ -1857,13 +1963,13 @@ let tt0; function toast(m) { const t = $('#toast'); t.textContent = m; t.classLi
 function hideHint() { $('#hint').classList.remove('on'); }
 
 /* ───────── départ ───────── */
-const NEWS_V = 'n8.3';
+const NEWS_V = 'n8.8';
 function showNews() {
   /* à l'ouverture, seulement l'indispensable : installer, ce qui est nouveau, et que rien ne se perd */
   const items = [
     ...(PAGES && !standalone() ? [['Installer l\'app', 'Sur ton écran d\'accueil, en plein écran, même hors connexion.', () => { closeSheet(); installApp(); }]] : []),
     ['Pli et Amorce', 'Pli replie un calque sur lui-même. Amorce donne le grain et la lueur d\'une pellicule (outil « Matière »). La composition abstraite peut tout tirer.', () => { closeSheet(); const L = S.layers.find(l => kindOf(l) !== 'draw'); if (L) { select(L.id); openPanel('pli'); } else { select(null); openPanel('matiere'); } }],
-    ['Compos', 'Tes compositions s\'enregistrent seules et reviennent quand tu rouvres l\'app.', () => { closeSheet(); select(null); openPanel('compos'); }],
+    ['Compos', 'Tes compositions restent dans l\'app. Enregistre-les en image ou en vidéo : une, plusieurs ou toutes.', () => { closeSheet(); select(null); openPanel('compos'); }],
     ['Confidentialité', 'Tes images, vidéos et sons ne quittent jamais ton téléphone.' + (audOn ? ' Seule une mesure d\'audience anonyme compte les visites.' : ''), null]
   ];
   openSheet('<h2>Nouveautés</h2><div class="news"></div><div class="btns"><button class="pri" id="eNo">C\'est noté</button></div>');
@@ -1925,7 +2031,7 @@ async function start() {
   if (seen !== NEWS_V && !q.has('partage') && !seuilTexte) setTimeout(showNews, porte ? 5600 : 700);
   requestAnimationFrame(loop);
 }
-window.__a = { S, media, get sel() { return sel; }, select, abstractComp, openPanel, closePanel, undo, commit, hist, get hpos() { return hpos; }, compose, finish, pool, exportImg, layout, get blob() { return blob; }, RY, get FAV() { return FAV; }, applyFav, showNews, get rec() { return rec; }, stopRec, TL, get MUS() { return MUS; }, get ac() { return ac; }, tlDur, lw, addPastel, BR, renderDraw, syncMedia, get momCur() { return momCur; }, get absBase() { return absBase; }, exportVid, fixMp4, get CUR() { return CUR; }, get COMPOS() { return COMPOS; }, get dbOk() { return dbOk; }, saveNow, openCompo, newCompo, deleteCompo, importFiles, listCompos };
+window.__a = { S, media, get sel() { return sel; }, select, abstractComp, openPanel, closePanel, undo, commit, hist, get hpos() { return hpos; }, compose, finish, pool, exportImg, layout, get blob() { return blob; }, RY, get FAV() { return FAV; }, applyFav, showNews, get rec() { return rec; }, stopRec, TL, get MUS() { return MUS; }, get ac() { return ac; }, tlDur, lw, addPastel, BR, renderDraw, syncMedia, get momCur() { return momCur; }, get absBase() { return absBase; }, exportVid, fixMp4, get CUR() { return CUR; }, get COMPOS() { return COMPOS; }, get dbOk() { return dbOk; }, saveNow, openCompo, newCompo, saveCompos, saveMenu, get BATCH() { return BATCH; }, deleteCompo, importFiles, listCompos };
 start();
 })();
 </script>

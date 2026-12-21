@@ -39,9 +39,9 @@ Chaque section est repérée par un commentaire `/* ───────── 
 | temps | `transport`, `wireTL`, `tlDur`, `lw` | ligne de temps et apparitions |
 | gestes | pointerdown/move/up, `startStroke`, `shapePts` | déplacer, pincer, dessiner |
 | moments tenus | `activeMoment`, `withLook`, `wireTenir`, `uiMoment` | une composition gardée de t à t + d sur la ligne de temps ; hors des moments, la composition de base |
-| compos | `DB`, `saveNow`, `loadCompo`, `openCompo`, `newCompo`, `keepHeld`, `receiveShared` | compositions gardées sur l'appareil, ouverture, partage reçu |
+| compos | `DB`, `saveNow`, `loadCompo`, `openCompo`, `newCompo`, `keepHeld`, `saveMenu`, `saveCompos`, `receiveShared` | compositions gardées sur l'appareil, ouverture, partage reçu |
 | composition abstraite | `abstractComp`, `meanLuma` | tirage au hasard, rejet des résultats trop sombres ou brûlés |
-| export | `exportImg`, `exportVid`, `stopRec`, `recSink`, `save` | 4K, vidéo de toute durée, écrite sur le disque au fil de l'eau |
+| export | `exportImg`, `exportVid`, `stopRec`, `recSink`, `fixMp4`, `repairVideo`, `save` | 4K, vidéo de toute durée, écrite sur le disque au fil de l'eau |
 | départ | `showNews`, `start` | guide des nouveautés, composition de démonstration |
 
 ## L'état (`S`)
@@ -87,6 +87,12 @@ Une compo naît au premier changement qui contient un média à soi (la démonst
 est notée dans `localStorage` et revient au lancement (`resume`). `loadCompo` recrée les médias avec de nouveaux numéros,
 réécrit l'état en conséquence, relève `nid` au-dessus des numéros de calques et de moments, puis libère les médias de la compo
 précédente. « tenir » range aussi la composition tenue comme une compo à part (`keepHeld`).
+
+`saveCompos` ouvre chaque compo choisie à son tour, la cale sur son instant `t` (celui de la vignette), la rend et la télécharge, puis
+rouvre la compo de départ. Pendant ce temps, `BATCH` bloque l'enregistrement automatique : rien n'est réécrit dans Compos.
+
+Le temps : `tickTL` suit la musique, sinon la plus longue vidéo qui joue (`videoClock`). `hearNow` relève l'instant entendu juste avant
+d'ouvrir une autre compo, pour que le son ne saute pas.
 
 Partage depuis une autre app : le manifeste déclare `share_target` ; `sw.js` reçoit l'envoi (`POST ./partage`), pose les
 fichiers dans le cache `atelier-ando-partage`, puis ouvre l'app avec `?partage=1`. N'importe quel site pouvant envoyer un formulaire
