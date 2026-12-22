@@ -622,17 +622,22 @@ function updateVideos() {
     gl.bindTexture(gl.TEXTURE_2D, md.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, md.el); md.lt = md.el.currentTime;
   }
 }
-function syncVideos() { syncMedia(true); }
+/* après un changement d'image : on relève d'abord l'instant entendu, puis on lance ou arrête ce qu'il faut, sans déplacer le son qui joue */
+function syncVideos() { hearNow(); syncMedia('soft'); }
+/* le son qui commande : la musique, sinon la plus longue vidéo qui joue */
+function leader() { const mm = MUS && media.get(MUS.mid); return mm && !mm.el.paused && !mm.el.seeking ? mm : MUS && TL.T >= MUS.t0 && TL.T < MUS.t0 + mdur(mm) - .05 ? null : videoLead(TL.T)?.[1] || null; }
+/* force : true = l'instant a été choisi (curseur, ouverture), tout s'y cale ; 'wrap' = fin de boucle ; 'soft' ou rien = le son qui commande n'est jamais déplacé */
 function syncMedia(force) {
   const now = performance.now(), used = new Set(S.layers.map(l => l.mid)); if (MUS) used.add(MUS.mid);
   for (const md of media.values()) if ((md.kind === 'vid' || md.kind === 'aud') && !used.has(md.id) && !md.el.paused) md.el.pause();
   if (FILM) filmSound(used);
   if (!force && now - TL.chk < 250) return; TL.chk = now;
   const T = TL.T, play = TL.playing && !paused;
-  const drive = (el, want, act, rate) => {
+  const lead = force === true || force === 'wrap' || FILM ? null : leader()?.el;
+  const drive = (el, want, act, rate, d) => {
     if (!act) { if (!el.paused) el.pause(); return; }
     if (el.playbackRate !== rate) el.playbackRate = rate;
-    const dd = Math.abs(el.currentTime - want); if (dd > .35 || (force && dd > .06)) { try { el.currentTime = want; } catch {} }
+    let dd = Math.abs(el.currentTime - want); if (d && el.loop) dd = Math.min(dd, Math.abs(d - dd)); if (el !== lead && !(el.seeking && force !== true && force !== 'wrap') && (dd > (force === 'wrap' && d && el.loop ? 1.5 : .35) || (force === true && dd > .06))) { try { el.currentTime = want; } catch {} }
     if (play) { if (el.paused) safePlay(el); } else if (!el.paused) el.pause();
   };
   if (MUS) { const md = media.get(MUS.mid); if (md) { const d = mdur(md), want = T - MUS.t0; drive(md.el, Math.max(0, want), want >= 0 && (!d || want < d - .02), 1); } }
@@ -642,7 +647,7 @@ function syncMedia(force) {
     md.el.loop = L.loop !== false;
     if (d) { if (L.loop === false) act = act && want < d; else want %= d; }
     if (L.frozen) { if (!md.el.paused) md.el.pause(); continue; }
-    drive(md.el, Math.max(0, want), act, sp);
+    drive(md.el, Math.max(0, want), act, sp, d);
   }
 }
 /* le son d'un plan s'efface dans le suivant ; une vidéo présente dans les deux continue sans bouger. Le plan d'après se cale en avance. */
@@ -672,11 +677,14 @@ setInterval(rhythmStep, 16);
 function tickRhythm() { const m = document.getElementById('meter'); if (m) { m.style.width = Math.min(100, RY.lvl * 160) + '%'; m.style.opacity = .35 + .65 * RY.pulse; } }
 function onBeat() { const ev = S.rhythm?.every || 0; if (ev && RY.beats % ev === 0 && !DS && !G && !(BATCH && !rec) && !rec?.stopping && !momCur && !momHold) abstractComp(true); }
 /* sans musique, la plus longue vidéo qui joue donne l'heure : l'app suit le son, jamais l'inverse, même quand l'appareil ralentit */
-function videoClock(T) {
+function videoLead(T) {
   let best = null, bd = 0;
-  for (const L of FILM ? filmSeg(T).layers : S.layers) { const md = media.get(L.mid), d = md?.kind === 'vid' && !L.frozen ? mdur(md) : 0; if (d > bd && !md.el.paused && !md.el.seeking && md.el.readyState > 2) { bd = d; best = [L, md]; } }
-  if (!best) return null;
-  const [L, md] = best, sp = L.speed || 1, d = bd / sp, t = (L.t0 || 0) + md.el.currentTime / sp;
+  for (const L of FILM ? filmSeg(T).layers : S.layers) { const md = media.get(L.mid), d = md?.kind === 'vid' && !L.frozen ? mdur(md) : 0; if (d > bd && !md.el.paused && !md.el.seeking && !md.el.error && md.el.readyState > 0) { bd = d; best = [L, md]; } }
+  return best;
+}
+function videoClock(T) {
+  const best = videoLead(T); if (!best) return null;
+  const [L, md] = best, sp = L.speed || 1, d = mdur(md) / sp, t = (L.t0 || 0) + md.el.currentTime / sp;
   return L.loop === false ? t : t + Math.max(0, Math.round((T - t) / d)) * d;
 }
 /* l'instant exact de ce qu'on entend, juste avant un changement qui recale les médias */
@@ -686,8 +694,8 @@ function tickTL(gap) {
   if (!TL.playing || TL.scrub) return;
   const mm = MUS && media.get(MUS.mid), d = mdur(mm);
   if (mm && !mm.el.paused && !mm.el.seeking && TL.T >= MUS.t0 && TL.T < MUS.t0 + d - .05) TL.T = MUS.t0 + mm.el.currentTime;
-  else { const v = videoClock(TL.T + dt); TL.T = v !== null && (gap > 2 || Math.abs(v - TL.T - dt) < .35) ? v : TL.T + dt; }
-  const D = tlDur(); if (TL.T >= D) { TL.T %= D; syncMedia(true); }
+  else { const v = videoClock(TL.T + dt); TL.T = v !== null && (gap > 2 || Math.abs(v - TL.T - dt) < 2) ? v : TL.T + dt; }
+  const D = tlDur(); if (TL.T >= D) { TL.T %= D; syncMedia('wrap'); }
 }
 
 /* ───────── moments tenus ───────── */
@@ -1513,8 +1521,9 @@ async function shareFiles(fs) {
   if (!shareFits(fs)) { toast(fs.length > 1 ? 'Trop pour un seul partage' : 'Trop lourd à partager d\'ici'); return; }
   try { await navigator.share({ files: fs }); audience('partage-direct', { fichiers: fs.length }, 0); } catch (e) { if (e?.name !== 'AbortError') toast('Le partage n\'a pas pu s\'ouvrir'); }
 }
-function openSheet(html) { $('#sheetIn').innerHTML = html; $('#sheet').classList.add('on'); }
-function closeSheet() { $('#sheet').classList.remove('on'); }
+let sheetEnd = null; const endSheet = () => { const f = sheetEnd; sheetEnd = null; if (f) f(); };
+function openSheet(html) { endSheet(); $('#sheetIn').innerHTML = html; $('#sheet').classList.add('on'); }
+function closeSheet() { endSheet(); $('#sheet').classList.remove('on'); }
 $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
 const DURS = [['8 s', 8], ['30 s', 30], ['1 min', 60], ['5 min', 300], ['15 min', 900], ['1 h', 3600], ['Libre', 0]];
 const LMODES = ['Fixe', 'Avance', 'Journée entière'];
@@ -1568,8 +1577,6 @@ async function exportImg() {
 async function exportVid(o) {
   if (rec || !vmime) return;
   const d0 = BATCH ? o.dur : durCur()[1], dur = d0 === -1 ? tlDur() : d0, lm = BATCH ? 0 : vLight;
-  /* l'enregistrement part de l'instant en cours : le son et les vidéos continuent sans saut */
-  if (hasTime() && !TL.playing) { TL.playing = true; syncMedia(true); document.querySelectorAll('[data-play]').forEach(b => b.innerHTML = playIcon()); }
   const wantA = !!(ac && recDest && hasMediaTime() && amime); if (wantA && ac.state !== 'running') { try { await ac.resume(); } catch {} }
   const mime = wantA ? amime : vmime, type = mime.split(';')[0];
   const A = aspect(); let w, h; if (A < 1) { w = 1080; h = Math.round(1080 / A / 2) * 2; } else { h = 1080; w = Math.round(1080 * A / 2) * 2; }
@@ -1594,7 +1601,10 @@ async function exportVid(o) {
   };
   rec = r; const out = BATCH ? new Promise(ok => r.done = ok) : null; $('#exp').disabled = true; $('#rect').textContent = BATCH ? BATCH.label : '00:00'; $('#recbar').classList.add('on');
   try { wake = await navigator.wakeLock?.request('screen'); } catch { wake = null; }
-  mr.start(1000);
+  /* l'enregistrement part de l'instant en cours, sans saut ; à l'arrêt, le son ne part que lorsque l'enregistreur tourne vraiment */
+  const on = new Promise(ok => { mr.onstart = ok; setTimeout(ok, 1500); });
+  mr.start(1000); await on;
+  if (hasTime() && !TL.playing) { r.el = 0; r.lastT = performance.now(); TL.playing = true; syncMedia(true); document.querySelectorAll('[data-play]').forEach(b => b.innerHTML = playIcon()); }
   return out;
 }
 /* Chrome livre une vidéo « en fragments » : l'index du début est vide, la durée y est fausse, et les images sont décrites
@@ -1873,19 +1883,58 @@ const BDUR = [PISTE, ...DURS.filter(d => d[1] && d[1] <= 900)];
 const FDUR = [3, 5, 8, 15, 30];
 let bKind = 0, bDur = 1, bPer = 1;
 const compoT = r => { if (typeof r.t === 'number') return r.t; const m = /^Tenue (?:(\d+):)?(\d+):(\d+)$/.exec(r.name || ''); return m ? (+(m[1] || 0) * 60 + +m[2]) * 60 + +m[3] : 0; };
+/* le son d'une compo : sa musique, sinon sa plus longue vidéo qu'on entend. Même choix sur une compo rangée et sur la compo ouverte. */
+const loudest = a => a.sort((x, y) => (y.vol > 0) - (x.vol > 0) || y.d - x.d)[0] || null;
+async function soundOf(r) {
+  const probe = async e => {
+    const f = await DB.get('fichiers', e.key); if (!f?.blob) return null;
+    const url = URL.createObjectURL(f.blob), el = new Audio(); el.preload = 'auto';
+    const ok = await new Promise(res => { el.onloadedmetadata = () => res(true); el.onerror = () => res(false); setTimeout(() => res(false), 8000); el.src = url; });
+    if (!ok || !isFinite(el.duration)) { URL.revokeObjectURL(url); return null; }
+    return { key: e.key, name: e.name || '', vol: e.vol ?? 1, d: el.duration, el, url };
+  };
+  const free = x => { x.el.removeAttribute('src'); URL.revokeObjectURL(x.url); };
+  const m = r.mus && r.media?.[r.mus.mid]; if (m) { const x = await probe(m); if (x) return { ...x, mus: true, t0: r.mus.t0 || 0, sp: 1, free: () => free(x) }; }
+  const all = []; for (const L of JSON.parse(r.js).layers || []) { const e = r.media?.[L.mid]; if (e?.kind === 'vid' && !all.some(x => x.key === e.key)) { const x = await probe(e); if (x) all.push({ ...x, t0: L.t0 || 0, sp: L.speed || 1 }); } }
+  const best = loudest(all); all.forEach(x => { if (x !== best) free(x); }); return best ? { ...best, free: () => free(best) } : null;
+}
+/* l'instant de la ligne de temps où la compo ouverte fait entendre la seconde « start » de son son */
+function soundT(start) {
+  if (MUS) return MUS.t0 + start % (mdur(media.get(MUS.mid)) || 1e9);
+  const b = loudest(S.layers.map(L => ({ L, md: media.get(L.mid) })).filter(x => x.md?.kind === 'vid').map(x => ({ L: x.L, vol: x.md.vol ?? 1, d: mdur(x.md) })));
+  return b && b.d ? (b.L.t0 || 0) + start % b.d / (b.L.speed || 1) : null;
+}
+const fmtD = v => fmtT(Math.floor(v + .001)) + ',' + Math.floor((v + .001) * 10) % 10;
 function saveMenu() {
   if (rec || BATCH || opening) return;
+  /* départ du son : null tant que le curseur n'a pas bougé (chaque compo garde alors son départ habituel) */
+  let src = null, srcOf = '', start = null, job = 0, resume = false;
+  const hush = () => { if (src && !src.el.paused) src.el.pause(); if (resume) { resume = false; TL.playing = true; syncMedia(true); } const b = $('#bSon .chip'); if (b) b.textContent = 'Écouter le son'; };
+  const sound = async () => {
+    const k = vmime ? bKind : 0, box = $('#bSon'), ids = [...pick], tag = k ? k + '|' + (k === 1 && BDUR[bDur][1] === -1) + '|' + (k === 2 ? ids.join() : ids[0] || '') : '';
+    if (tag === srcOf) return; srcOf = tag; const me = ++job; hush(); if (!tag || !ids.length) { box.replaceChildren(); return; }
+    const rs = []; for (const id of k === 2 ? ids : ids.slice(0, 1)) { const r = await DB.get('compos', id).catch(() => null); if (r) rs.push(r); }
+    const r = (k === 2 && rs.find(x => x.mus && x.media?.[x.mus.mid])) || rs[0], got = r ? await soundOf(r).catch(() => null) : null;
+    if (me !== job) { got?.free(); return; }
+    if (!got || got.key !== src?.key) start = null; src?.free(); src = got; box.replaceChildren(); if (!src) return;
+    const at = start ?? (k === 2 && src.mus || k === 1 && BDUR[bDur][1] === -1 ? 0 : Math.max(0, (compoT(r) - src.t0) * src.sp) % src.d); src.el.currentTime = at;
+    const sl = slider('Départ', 0, Math.max(1, Math.floor(src.d * 10) - 1), Math.round(at * 10), x => fmtD(x / 10), x => { start = x / 10; src.el.currentTime = start; }), i = sl.querySelector('input'); i.onchange = null; i.id = 'bStart'; i.setAttribute('aria-label', 'Départ du son'); sl.style.gridTemplateColumns = '48px 1fr 54px';
+    const a = acts(['Écouter le son'], () => { if (!src.el.paused) { hush(); return; } if (TL.playing && hasMediaTime()) { resume = true; TL.playing = false; syncMedia(true); } src.el.currentTime = +i.value / 10; src.el.play().catch(() => {}); a.querySelector('.chip').textContent = 'Arrêter'; });
+    src.el.onended = hush; box.append(sl, a);
+  };
   const pick = new Set(COMPOS.some(c => c.id === CUR.id) ? [CUR.id] : COMPOS.map(c => c.id));
-  openSheet('<h2>Enregistrer mes compos</h2><div class="favs cps pk"></div><div id="bAll"></div><div id="bKind"></div><div id="bDur"></div><div id="bPer"></div><p class="note" id="bNote"></p><div class="btns"><button id="eNo">Fermer</button><button class="pri" id="bGo"></button></div>');
+  openSheet('<h2>Enregistrer mes compos</h2><div class="favs cps pk"></div><div id="bAll"></div><div id="bKind"></div><div id="bDur"></div><div id="bPer"></div><div id="bSon"></div><p class="note" id="bNote"></p><div class="btns"><button id="eNo">Fermer</button><button class="pri" id="bGo"></button></div>');
+  sheetEnd = () => { job++; hush(); src?.free(); src = null; };
   const box = $('#sheetIn .pk');
   const show = () => {
+    sound();
     const n = pick.size, d = BDUR[bDur][1], k = vmime ? bKind : 0, order = [...pick], few = k === 2 && n < 2;
     box.querySelectorAll('.ap').forEach(b => { const at = order.indexOf(b.dataset.c); b.setAttribute('aria-pressed', at >= 0); b.nextSibling.textContent = k === 2 && at >= 0 ? at + 1 : ''; });
     $('#bDur').hidden = k !== 1; $('#bPer').hidden = k !== 2; $('#bGo').disabled = !n || few;
     $('#bGo').textContent = !n || few ? (k === 2 ? 'Choisis deux compos' : 'Choisis une compo') : k === 2 ? 'Créer le film · ' + fmtT(n * FDUR[bPer]) : 'Enregistrer ' + n + (k ? ' vidéo' : ' image') + (n > 1 ? 's' : '');
     const many = n > 1 ? 'Si le navigateur demande à télécharger plusieurs fichiers, accepte.' : '';
     $('#bNote').textContent = k === 2 ? 'Les compos se suivent dans l\'ordre où tu les touches, avec un fondu. La même vidéo ou la musique continue d\'un plan à l\'autre. Le film se crée en temps réel : garde l\'app ouverte.'
-      : k === 1 ? 'Chaque vidéo se filme en temps réel' + (d > 0 && n ? ' : environ ' + fmtT(n * (d + 2)) + ' en tout' : '') + '. Garde l\'app ouverte. ' + many : 'En 4K, au moment montré par la vignette. ' + many;
+      : k === 1 ? 'Chaque vidéo se filme en temps réel' + (d > 0 && n ? ' : environ ' + fmtT(n * (d + 2)) + ' en tout' : '') + '. Garde l\'app ouverte. ' + (n > 1 ? 'Si tu déplaces le départ du son, il vaut pour toutes les compos. ' : '') + many : 'En 4K, au moment montré par la vignette. ' + many;
   };
   for (const c of COMPOS) {
     const w = document.createElement('div'), b = document.createElement('button'), em = document.createElement('em'); w.className = 'fv'; b.className = 'ap'; b.dataset.c = c.id; b.setAttribute('aria-label', 'Choisir ' + c.name);
@@ -1896,7 +1945,7 @@ function saveMenu() {
   $('#bKind').append(chips(vmime ? ['Images 4K', 'Vidéos', 'Un seul film'] : ['Images 4K'], vmime ? bKind : 0, i => { bKind = i; show(); }));
   $('#bPer').append(chips(FDUR.map(d => d + ' s par compo'), bPer, i => { bPer = i; show(); }, true));
   $('#bDur').append(chips(BDUR.map(d => d[0]), bDur, i => { bDur = i; show(); }));
-  $('#eNo').onclick = closeSheet; $('#bGo').onclick = () => { closeSheet(); const k = vmime ? bKind : 0; saveCompos([...pick], k, k === 2 ? FDUR[bPer] : BDUR[bDur][1]); };
+  $('#eNo').onclick = closeSheet; $('#bGo').onclick = () => { const from = start; closeSheet(); const k = vmime ? bKind : 0; saveCompos([...pick], k, k === 2 ? FDUR[bPer] : BDUR[bDur][1], k ? from : null); };
   show();
 }
 /* place la compo ouverte à l'instant t, vidéos prêtes à l'image ; l'élan laisse les traînées et la silhouette se former */
@@ -1930,13 +1979,21 @@ function filmOf(rs, per) {
   const st = { ratio: segs[0].ratio, layers: JSON.parse(JSON.stringify(segs[0].look.layers)), light: segs[0].look.light, len: segs.length * per, rhythm: { k: segs[0].rhythm?.k ?? 1, every: 0 }, moments: segs.map(({ id, t, d, vol, look }) => ({ id, t, d, vol, look })) };
   return { id: null, name: '', js: JSON.stringify(st), mus, media: mediaAll };
 }
-async function shootFilm(ids, per) {
+async function shootFilm(ids, per, start) {
   const rs = []; for (const id of ids) { const r = await DB.get('compos', id); if (r && JSON.parse(r.js).layers?.length) rs.push(r); }
-  const f = filmOf(rs, per); if (!f || rs.length < 2) throw new Error('film');
+  const f = filmOf(rs, per); if (f && start !== null) f.start = start; if (!f || rs.length < 2) throw new Error('film');
   await loadCompo(f); const ids2 = loadCompo.map;
   for (const M of S.moments) {
     const v = {}; for (const [k, x] of Object.entries(M.vol || {})) if (ids2.get(k)) v[ids2.get(k)] = x; M.vol = v;
     for (const L of M.look.layers) { if (kindOf(L) === 'draw') renderDraw(L); if (L.cover) L.s = coverS(L) * L.cm; }
+  }
+  if (f.start !== undefined) {   // départ du son choisi : la musique, ou la vidéo du premier plan et ses suites, est avancée d'autant
+    if (MUS) MUS = { mid: MUS.mid, t0: -f.start };
+    else {
+      const M0 = S.moments[0], b = loudest(M0.look.layers.map(L => ({ L, md: media.get(L.mid) })).filter(x => x.md?.kind === 'vid').map(x => ({ L: x.L, vol: x.md.vol ?? 1, d: mdur(x.md) })));
+      let sp = b && (b.L.speed || 1), off = b && -f.start / sp;
+      for (const M of b ? S.moments : []) { const mine = M.look.layers.filter(L => L.mid === b.L.mid); if (!mine.length) break; const s2 = mine[0].speed || 1; if (M !== M0) off = M.t - (M.t - off) * sp / s2; sp = s2; mine.forEach(L => L.t0 = off); if (M === M0) S.layers.forEach(L => { if (L.mid === b.L.mid) L.t0 = off; }); }
+    }
   }
   FILM = { per, len: S.moments.length * per, segs: S.moments.map(M => ({ t: M.t, layers: M.look.layers, vol: M.vol })), cur: null };
   TL.playing = false; TL.T = 0; momCur = null; syncMedia(true);
@@ -1944,7 +2001,7 @@ async function shootFilm(ids, per) {
   if (BATCH.stop) return null; fade = 0; TL.T = 0;
   const b = await exportVid({ dur: FILM.len }); return BATCH.stop ? null : b;
 }
-async function saveCompos(ids, kind, dur) {
+async function saveCompos(ids, kind, dur, start = null) {
   if (!ids.length || rec || BATCH || opening) return;
   const vid = kind > 0, film = kind === 2, files = []; let made = null;
   await saveNow();
@@ -1952,7 +2009,7 @@ async function saveCompos(ids, kind, dur) {
   const job = BATCH = { t0: Date.now(), stop: false, label: '' }; let ok = 0, ko = 0, lock = null;
   $('#veil').classList.add('on'); $('#recbar').classList.add('on'); try { if (!vid) lock = await navigator.wakeLock?.request('screen'); } catch {}
   try {
-    if (film) { job.label = 'Film'; $('#rect').textContent = 'Préparation du film…'; try { made = await shootFilm(ids, dur); } catch { ko++; } }
+    if (film) { job.label = 'Film'; $('#rect').textContent = 'Préparation du film…'; try { made = await shootFilm(ids, dur, start); } catch { ko++; } }
     for (let i = 0; !film && i < ids.length && !job.stop; i++) {
       job.label = (i + 1) + ' / ' + ids.length; $('#rect').textContent = (vid ? 'Vidéo ' : 'Image ') + job.label;
       try {
@@ -1960,7 +2017,7 @@ async function saveCompos(ids, kind, dur) {
         if (r.id !== CUR.id) await loadCompo(r);
         if (!S.layers.length) throw new Error('vide');
         if (master && !vid) master.gain.value = 0;
-        await cueCompo(vid && dur === -1 ? 0 : compoT(r), vid ? 0 : 1.5); if (job.stop) break;
+        await cueCompo((vid && start !== null ? soundT(start) : null) ?? (vid && dur === -1 ? 0 : compoT(r)), vid ? 0 : 1.5); if (job.stop) break;
         const b = await (vid ? exportVid({ dur }) : exportImg()); if (job.stop) break; if (!b || !b.size) throw new Error('export');
         const base = 'atelier-ando-' + ((r.name || 'compo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'compo'); let nm = base; for (let k = 2; names.has(nm); k++) nm = base + '-' + k; names.add(nm);
         if (!await saveFile(b, nm + (vid ? (b.type.includes('mp4') ? '.mp4' : '.webm') : '.png'))) break;

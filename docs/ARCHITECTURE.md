@@ -98,6 +98,10 @@ rouvre la compo de départ. Pendant ce temps, `BATCH` bloque l'enregistrement au
 qu'une fois, et `L.t0` est recalculé pour qu'une vidéo présente dans deux plans continue. `FILM` dit quel plan joue ; `filmSound`
 fond les sons et cale en avance les vidéos du plan suivant. L'export est celui d'une vidéo ordinaire.
 
+**Départ du son.** `soundOf` lit le son d'une compo rangée pour le curseur ; `soundT` traduit la seconde choisie en instant de la ligne de temps.
+
+**Règle du son.** `leader` désigne le son qui commande ; `syncMedia` ne le déplace que si l'instant a été choisi (`true`) ou en fin de boucle (`'wrap'`).
+
 Le temps : `tickTL` suit la musique, sinon la plus longue vidéo qui joue (`videoClock`). `hearNow` relève l'instant entendu juste avant
 d'ouvrir une autre compo, pour que le son ne saute pas.
 
