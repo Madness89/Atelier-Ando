@@ -149,6 +149,14 @@ async def main():
             name = await pg.evaluate(f"__a.COMPOS.find(c => c.id === {json.dumps(cid)}).name")
             await pg.locator(f'.cps .ap[aria-label="Ouvrir {name}"]').click(); await pg.wait_for_timeout(4000)
             check('retour à la première compo', await pg.evaluate(SIG) == base_sig)
+            moved = await pg.evaluate('''async () => {
+                const el = [...__a.media.values()].find(m => m.kind === 'vid').el, D = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime'); let n = 0;
+                __a.TL.playing = true; __a.syncMedia(true); for (let i = 0; i < 100 && (el.paused || el.seeking); i++) await new Promise(r => setTimeout(r, 50));
+                Object.defineProperty(el, 'currentTime', { configurable: true, get() { return D.get.call(this); }, set(v) { n++; D.set.call(this, v); } });
+                window.__n = 0; for (let i = 0; i < 10; i++) { __a.abstractComp(); window.__n++; await new Promise(r => setTimeout(r, 120)); if (el.currentTime > 2.4) break; }
+                delete el.currentTime; return n; }''')
+            check('dix compositions abstraites ne déplacent pas le son', moved == 0, str(moved))
+            await pg.evaluate("while (window.__n-- > 0) __a.undo(); __a.select(null); __a.openPanel('compos')"); await pg.wait_for_timeout(400)
             got = []; pg.on('download', lambda d: got.append(d)); was = [await pg.evaluate('__a.CUR.id'), await pg.evaluate(SIG)]
             await pg.locator('.fav button').click(); await pg.locator('#bAll .chip', has_text='Toutes').click(); await shot(pg, '4-enregistrer'); await pg.click('#bGo')
             await pg.wait_for_selector('#bEnd', timeout=180000); names = [d.suggested_filename for d in got]
