@@ -48,6 +48,10 @@ async def run(page_file):
         for _ in range(3):
             await pg.click('#rnd'); await pg.wait_for_timeout(900)
         await pg.screenshot(path=str(OUT / f'{name}-2-composition.png'))
+        # mode « Droit » : rien ne penche, et un quart de tour choisi à la main suit le média dans chaque tirage
+        bad = await pg.evaluate('''() => { const f = () => { for (let i = 0; i < 25; i++) { __a.abstractComp(); for (const l of __a.S.layers) if (Math.abs(l.r - ((__a.media.get(l.mid).turn || 0) * Math.PI / 2)) > 1e-9) return 1; } return 0; };
+            const a = f(), L = __a.S.layers[0]; __a.turnQuarter(L, 1); const mid = L.mid, t = __a.media.get(mid).turn, b = f(), k = __a.media.get(mid).turn === t && t > 0; __a.media.get(mid).turn = 0; __a.abstractComp(); return [a, b, k]; }''')
+        assert bad == [0, 0, True], f'des images penchent en mode Droit : {bad}'
         for tool in ('Forme', 'Temps', 'Favoris'):
             await pg.locator('.tool', has_text=tool).click(); await pg.wait_for_timeout(300)
             await pg.locator('.ok').click(); await pg.wait_for_timeout(200)
@@ -67,6 +71,7 @@ async def run(page_file):
         for wait in (5000, 20000, 45000):  # une machine très lente peut n'avoir encore filmé aucune image
             await pg.click('#eNo'); await pg.evaluate('__a.exportVid()'); await pg.wait_for_timeout(wait)
             await pg.evaluate('__a.stopRec()')
+            await pg.wait_for_selector('#eSave', timeout=60000)  # la durée a pu l'arrêter avant nous : attendre le fichier fini
             real = bytes(await pg.evaluate('(async () => [...new Uint8Array(await __a.blob.arrayBuffer())])()'))
             if real:
                 break

@@ -109,7 +109,7 @@ input.hour::-moz-range-track{background:linear-gradient(90deg,#c99a8e,#e9e2d4 40
 .res{width:100%;max-height:44dvh;object-fit:contain;background:#000;display:block}
 .btns{display:flex;gap:8px}.btns button{flex:1;height:46px;border:1px solid var(--line)}.btns .pri{background:var(--ink);color:#111;border:0}
 .veil{position:absolute;inset:0;z-index:6;display:none}.veil.on{display:block}
-.pk .ap{opacity:.45}.pk .ap[aria-pressed=true]{opacity:1}.pk .ap[aria-pressed=true] img,.pk .ap[aria-pressed=true] span{outline:1px solid #e3a974;outline-offset:2px}.cps.pk{padding:4px 3px}
+.pk .ap{opacity:.45}.pk .ap[aria-pressed=true]{opacity:1}.pk .ap[aria-pressed=true] img,.pk .ap[aria-pressed=true] span{outline:1px solid #e3a974;outline-offset:2px}.cps.pk{padding:4px 3px}.pk .nb{position:absolute;top:4px;left:4px;min-width:18px;height:18px;background:#e3a974;color:#111;font:500 11px/18px var(--sans,inherit);text-align:center;pointer-events:none}.pk .nb:empty{display:none}
 .recbar{position:absolute;top:calc(var(--st) + 50px);left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:rgba(17,17,16,.9);border:1px solid var(--line);padding:5px 5px 5px 14px;z-index:7;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}.recbar.on{display:flex}.recbar i{width:8px;height:8px;border-radius:50%;background:#c4442f;animation:pulse 1.6s infinite}@keyframes pulse{50%{opacity:.3}}.recbar button{height:30px;padding:0 12px;border:1px solid var(--line)}
 .toast{position:absolute;top:calc(var(--st) + 52px);left:0;right:0;text-align:center;font:italic 16px var(--serif);opacity:0;transition:opacity .4s;pointer-events:none;z-index:8;text-shadow:0 1px 8px #000}.toast.on{opacity:1}
 input[type=file]{display:none}
@@ -392,6 +392,7 @@ const IC = {
   heure: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
   ambiance: '<path d="M3 8h18M6 12h12M3 16h18"/>',
   matiere: '<rect x="3.5" y="3.5" width="17" height="17"/><circle cx="8" cy="9" r=".9"/><circle cx="16" cy="9" r=".9"/><circle cx="12" cy="15" r=".9"/>',
+  tourner: '<path d="M3 19h18"/><rect x="7" y="5" width="10" height="10"/>',
   format: '<rect x="6.5" y="3.5" width="11" height="17"/>',
   ajouter: '<path d="M12 5v14M5 12h14"/>',
   lumiere: '<path d="M10.5 3h3v18h-3z" fill="currentColor" fill-opacity=".35"/><path d="M4 21h16"/>',
@@ -452,9 +453,13 @@ const needUnmute = new Set(), ALLF = 'image/*,video/*,audio/*';
 const mdur = md => md && md.el && isFinite(md.el.duration) && md.el.duration > 0 ? md.el.duration : 0;
 const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const kindOf = L => media.get(L.mid)?.kind;
-function hasMediaTime() { return !!MUS || S.layers.some(L => kindOf(L) === 'vid'); }
-function hasTime() { return hasMediaTime() || S.layers.some(L => L.t0 > 0 || L.t1 != null); }
+/* Un film enchaîne des compos sur une seule ligne de temps : chaque plan est un moment (fondu compris), FILM dit où l'on en est. */
+let FILM = null;
+const filmSeg = T => FILM.segs[Math.min(FILM.segs.length - 1, Math.max(0, Math.floor(T / FILM.per)))];
+function hasMediaTime() { return !!MUS || (FILM ? FILM.segs.flatMap(g => g.layers) : S.layers).some(L => kindOf(L) === 'vid'); }
+function hasTime() { return !!FILM || hasMediaTime() || S.layers.some(L => L.t0 > 0 || L.t1 != null); }
 function tlDur() {
+  if (FILM) return FILM.len + 5;
   let d = 0;
   if (MUS) d = Math.max(d, MUS.t0 + mdur(media.get(MUS.mid)));
   for (const L of S.layers) if (kindOf(L) === 'vid') d = Math.max(d, (L.t0 || 0) + mdur(media.get(L.mid)) / (L.speed || 1));
@@ -463,6 +468,7 @@ function tlDur() {
   return Math.max(d, .5);
 }
 function lw(L) {
+  if (FILM) return 1;
   const T = TL.T, f = Math.max(.05, L.fade ?? .5); let w = 1;
   if (L.t0 > 0) w *= sm((T - L.t0) / f);
   if (L.t1 != null) w *= sm((L.t1 - T) / f);
@@ -622,6 +628,7 @@ function syncVideos() { syncMedia(true); }
 function syncMedia(force) {
   const now = performance.now(), used = new Set(S.layers.map(l => l.mid)); if (MUS) used.add(MUS.mid);
   for (const md of media.values()) if ((md.kind === 'vid' || md.kind === 'aud') && !used.has(md.id) && !md.el.paused) md.el.pause();
+  if (FILM) filmSound(used);
   if (!force && now - TL.chk < 250) return; TL.chk = now;
   const T = TL.T, play = TL.playing && !paused;
   const drive = (el, want, act, rate) => {
@@ -639,6 +646,15 @@ function syncMedia(force) {
     if (L.frozen) { if (!md.el.paused) md.el.pause(); continue; }
     drive(md.el, Math.max(0, want), act, sp);
   }
+}
+/* le son d'un plan s'efface dans le suivant ; une vidéo présente dans les deux continue sans bouger. Le plan d'après se cale en avance. */
+function filmSound(used) {
+  const T = TL.T, i = FILM.segs.indexOf(filmSeg(T)), g = FILM.segs[i], nx = FILM.segs[i + 1], pv = FILM.segs[i - 1], has = (x, id) => !!x && x.layers.some(L => L.mid === id);
+  if (g !== FILM.cur) { FILM.cur = g; TL.chk = 0; }
+  const near = d => clamp(d / .6, 0, 1), end = near(FILM.len - T);
+  for (const L of g.layers) { const md = media.get(L.mid); if (md?.kind !== 'vid' || !md.gain) continue; const v = g.vol[L.mid] ?? 1; md.gain.gain.value = v * (has(pv, L.mid) ? 1 : near(T - g.t)) * (nx ? (has(nx, L.mid) ? 1 : near(nx.t - T)) : end); }
+  if (MUS) { const md = media.get(MUS.mid); if (md?.gain) md.gain.gain.value = (md.vol ?? 1) * end; }
+  if (nx && nx.t - T < 1.5) for (const L of nx.layers) { const md = media.get(L.mid); if (md?.kind !== 'vid' || used.has(L.mid) || md.el.seeking) continue; const d = mdur(md), w = Math.max(0, (nx.t - L.t0) * (L.speed || 1)), want = d ? w % d : w; if (Math.abs(md.el.currentTime - want) > .05) try { md.el.currentTime = want; } catch {} }
 }
 let prevSpec = null; RY.t0 = performance.now(); RY.favg = 0;
 function rhythmStep() {
@@ -660,7 +676,7 @@ function onBeat() { const ev = S.rhythm?.every || 0; if (ev && RY.beats % ev ===
 /* sans musique, la plus longue vidéo qui joue donne l'heure : l'app suit le son, jamais l'inverse, même quand l'appareil ralentit */
 function videoClock(T) {
   let best = null, bd = 0;
-  for (const L of S.layers) { const md = media.get(L.mid), d = md?.kind === 'vid' && !L.frozen ? mdur(md) : 0; if (d > bd && !md.el.paused && !md.el.seeking && md.el.readyState > 2) { bd = d; best = [L, md]; } }
+  for (const L of FILM ? filmSeg(T).layers : S.layers) { const md = media.get(L.mid), d = md?.kind === 'vid' && !L.frozen ? mdur(md) : 0; if (d > bd && !md.el.paused && !md.el.seeking && md.el.readyState > 2) { bd = d; best = [L, md]; } }
   if (!best) return null;
   const [L, md] = best, sp = L.speed || 1, d = bd / sp, t = (L.t0 || 0) + md.el.currentTime / sp;
   return L.loop === false ? t : t + Math.max(0, Math.round((T - t) / d)) * d;
@@ -738,7 +754,26 @@ function coverS(L) {
   const a = A + 2 * Math.abs(L.x), b = 1 + 2 * Math.abs(L.y);
   return Math.max((a * c + b * s) / FA, a * s + b * c) * 1.002;
 }
-function fitS(L) { return Math.min(1, aspect() / frameAsp(L)) * .92; }
+function fitS(L) { const f = frameAsp(L), side = quarter(L) % 2; return (side ? Math.min(1 / f, aspect()) : Math.min(1, aspect() / f)) * .92; }
+/* ───────── sens des images ───────── */
+/* « Droit » (par défaut) : rien ne penche, ni au pincement ni dans la composition abstraite. « Libre » : on tourne à la main.
+   Un quart de tour reste attaché au média (md.turn) : une vidéo filmée couchée reste redressée dans chaque tirage. */
+const HP = Math.PI / 2, quarter = L => ((Math.round((L.r || 0) / HP) % 4) + 4) % 4, STR_K = 'atelier-ando-sens';
+let STR = true; try { STR = localStorage.getItem(STR_K) !== 'libre'; } catch {}
+function setStraight(on) { STR = on; try { localStorage.setItem(STR_K, on ? 'droit' : 'libre'); } catch {} }
+const tilted = L => Math.abs((L.r || 0) - Math.round((L.r || 0) / HP) * HP) > .002;
+function level(L) { L.r = quarter(L) * HP; if (L.cover) L.s = coverS(L) * L.cm; }
+/* redresse au quart de tour le plus proche : le calque choisi, ou tout, moments tenus compris */
+function straighten(L) {
+  const all = L ? [L] : [...S.layers, ...S.moments.flatMap(M => M.look.layers)], n = all.filter(tilted).length;
+  if (!L && absBase) { const o = JSON.parse(absBase); o.layers.forEach(level); absBase = JSON.stringify(o); }
+  if (n) { if (!L) snapshotShown(); all.forEach(level); commit(true); updOv(); }
+  toast(n ? (L || n === 1 ? 'Redressé' : 'Tout est droit') : 'Déjà droit');
+}
+function turnQuarter(L, k) {
+  const md = media.get(L.mid); L.r = ((quarter(L) + k + 4) % 4) * HP; if (md) md.turn = quarter(L);
+  L.s = L.cover ? coverS(L) * L.cm : Math.min(L.s, fitS(L)); commit(true); updOv();
+}
 function newLayer(mid, o = {}) {
   const L = Object.assign({ id: 'l' + nid++, mid, x: 0, y: 0, s: 1, r: 0, flip: false, cover: true, cm: 1, mode: 0, op: 1, mask: 0, msoft: .5, mang: 0, minv: false, crop: 'orig', adj: [0, 0, 0, 0], speed: 1, frozen: false, t0: 0, t1: null, fade: .5, loop: true, fx: 0, fxAng: 0, fxAmp: .15, fxN: 5, fxDecay: .72, fxRate: .15, fxAnim: .4, pli: 0, pliAx: .5, pliSide: 0, pliSeam: .3 }, o);
   if (L.cover) L.s = coverS(L) * L.cm; return L;
@@ -925,7 +960,7 @@ function commit(keepAbs) {
 function restore(js) {
   snapshotShown(); const o = JSON.parse(js); absBase = null; absManual = false; momCur = null; momSel = null;
   S.ratio = o.ratio; S.layers = o.layers; S.moments = o.moments || []; Object.assign(S.light, { am: 0 }, o.light); S.len = o.len ?? 15; if (o.rhythm) S.rhythm = o.rhythm;
-  for (const L of S.layers) { const md = media.get(L.mid); if (md) md.gone = false; if (md?.kind === 'draw' && md.sig !== sigOf(L)) renderDraw(L); }
+  for (const L of S.layers) { const md = media.get(L.mid); if (md) { md.gone = false; if (md.kind !== 'draw') md.turn = quarter(L); } if (md?.kind === 'draw' && md.sig !== sigOf(L)) renderDraw(L); }
   if (sel && sel !== 'light' && !selL()) sel = null;
   layout(); syncVideos(); drawStrip(); drawArea();
 }
@@ -963,11 +998,11 @@ function drawArea() {
   if (L) {
     const md = media.get(L.mid), vid = md && md.kind === 'vid', drw = md && md.kind === 'draw';
     if (drw) tl.append(toolBtn('pinceau', 'Pastel', () => openPanel('pinceau')), toolBtn('dessiner', 'Dessiner', () => { drawOn = !drawOn; toast(drawOn ? 'Le doigt dessine' : 'Le doigt déplace le dessin'); drawArea(); updOv(); }, drawOn), toolBtn('melange', 'Mélange', () => openPanel('melange')), toolBtn('mouvement', 'Mouvement', () => openPanel('mouvement')), toolBtn('masque', 'Masque', () => openPanel('masque')), toolBtn('pli', 'Pli', () => openPanel('pli')), toolBtn('temps', 'Temps', () => openPanel('temps')));
-    else tl.append(toolBtn('melange', 'Mélange', () => openPanel('melange')), toolBtn('mouvement', 'Mouvement', () => openPanel('mouvement')), toolBtn('masque', 'Masque', () => openPanel('masque')), toolBtn('decouper', 'Découper', () => openPanel('decouper')), toolBtn('pli', 'Pli', () => openPanel('pli')), toolBtn('temps', 'Temps', () => openPanel('temps')), toolBtn('couleur', 'Couleur', () => openPanel('couleur')));
+    else tl.append(toolBtn('melange', 'Mélange', () => openPanel('melange')), toolBtn('tourner', 'Tourner', () => openPanel('tourner')), toolBtn('mouvement', 'Mouvement', () => openPanel('mouvement')), toolBtn('masque', 'Masque', () => openPanel('masque')), toolBtn('decouper', 'Découper', () => openPanel('decouper')), toolBtn('pli', 'Pli', () => openPanel('pli')), toolBtn('temps', 'Temps', () => openPanel('temps')), toolBtn('couleur', 'Couleur', () => openPanel('couleur')));
     if (vid) tl.append(toolBtn('son', 'Son', () => openPanel('son')), toolBtn('vitesse', 'Vitesse', () => openPanel('vitesse')), toolBtn('gel', L.frozen ? 'Reprendre' : 'Gel', () => { L.frozen = !L.frozen; syncVideos(); commit(); drawArea(); }, L.frozen));
-    tl.append(toolBtn('avant', 'Avant', () => move(1)), toolBtn('arriere', 'Arrière', () => move(-1)), ...(drw ? [] : [toolBtn('retourner', 'Retourner', flip)]), toolBtn('dupliquer', 'Dupliquer', duplicate), ...(drw ? [] : [toolBtn('remplacer', 'Remplacer', () => { replaceId = L.id; pickFile(ALLF); })]), toolBtn('supprimer', 'Supprimer', remove));
+    tl.append(toolBtn('avant', 'Avant', () => move(1)), toolBtn('arriere', 'Arrière', () => move(-1)), ...(drw ? [] : [toolBtn('retourner', 'Miroir', flip)]), toolBtn('dupliquer', 'Dupliquer', duplicate), ...(drw ? [] : [toolBtn('remplacer', 'Remplacer', () => { replaceId = L.id; pickFile(ALLF); })]), toolBtn('supprimer', 'Supprimer', remove));
   } else {
-    tl.append(toolBtn('ajouter', 'Ajouter', () => { replaceId = null; pickFile(ALLF); }), toolBtn('compos', 'Compos', () => openPanel('compos')), toolBtn('pastel', 'Pastel', addPastel), toolBtn('musique', MUS ? 'Son' : 'Musique', () => MUS ? openPanel('son') : pickMusic()), toolBtn('temps', 'Temps', () => openPanel('temps')), toolBtn('favoris', 'Favoris', () => openPanel('favoris')), toolBtn('forme', 'Forme', () => openPanel('forme')), toolBtn('heure', 'Lumière', () => openPanel('lumiere')), toolBtn('ambiance', 'Ambiance', () => openPanel('ambiance')), toolBtn('matiere', 'Matière', () => openPanel('matiere')), toolBtn('format', 'Format', () => openPanel('format')));
+    tl.append(toolBtn('ajouter', 'Ajouter', () => { replaceId = null; pickFile(ALLF); }), toolBtn('compos', 'Compos', () => openPanel('compos')), toolBtn('tourner', 'Droit', () => openPanel('tourner')), toolBtn('pastel', 'Pastel', addPastel), toolBtn('musique', MUS ? 'Son' : 'Musique', () => MUS ? openPanel('son') : pickMusic()), toolBtn('temps', 'Temps', () => openPanel('temps')), toolBtn('favoris', 'Favoris', () => openPanel('favoris')), toolBtn('forme', 'Forme', () => openPanel('forme')), toolBtn('heure', 'Lumière', () => openPanel('lumiere')), toolBtn('ambiance', 'Ambiance', () => openPanel('ambiance')), toolBtn('matiere', 'Matière', () => openPanel('matiere')), toolBtn('format', 'Format', () => openPanel('format')));
   }
   v.append(tl); if (hasTime()) v.append(transport());
   const hw = document.createElement('div'); hw.className = 'hourw';
@@ -980,7 +1015,7 @@ function drawArea() {
 }
 function openPanel(k) { panel = k; drawArea(); }
 function closePanel() { panel = null; thumbTok++; commit(); drawStrip(); drawArea(); }
-const TITLES = { melange: 'Mélange', masque: 'Masque', decouper: 'Découper', couleur: 'Couleur', vitesse: 'Vitesse', forme: 'Forme de la lumière', lumiere: 'Lumière', ambiance: 'Ambiance', matiere: 'Matière', format: 'Format', chemin: 'Chemin', temps: 'Temps', son: 'Son', pinceau: 'Pastel', mouvement: 'Mouvement', favoris: 'Favoris', compos: 'Compos', pli: 'Pli' };
+const TITLES = { melange: 'Mélange', masque: 'Masque', decouper: 'Découper', couleur: 'Couleur', vitesse: 'Vitesse', forme: 'Forme de la lumière', lumiere: 'Lumière', ambiance: 'Ambiance', matiere: 'Matière', format: 'Format', chemin: 'Chemin', temps: 'Temps', son: 'Son', pinceau: 'Pastel', mouvement: 'Mouvement', favoris: 'Favoris', compos: 'Compos', pli: 'Pli', tourner: 'Sens des images' };
 function slider(label, min, max, val, fmt, on) {
   const d = document.createElement('label'); d.className = 'sl';
   d.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" value="${val}"><output>${fmt(val)}</output>`;
@@ -1015,7 +1050,7 @@ function drawPanel(area) {
     const inv = chips(['Garder', 'Inverser'], L.minv ? 1 : 0, i => L.minv = i === 1); pc.append(inv);
   } else if (panel === 'decouper' && L) {
     pc.append(chips(CROPS.map(c => c[1]), Math.max(0, CROPS.findIndex(c => c[0] === L.crop)), i => { L.crop = CROPS[i][0]; if (L.cover) L.s = coverS(L) * L.cm; else L.s = Math.min(L.s, fitS(L)); updOv(); }, true));
-    pc.append(chips(['Remplir le cadre', 'Contenir', 'Centrer'], -1, i => { if (i === 0) { L.x = 0; L.y = 0; L.r = 0; L.cover = true; L.cm = 1; L.s = coverS(L); } else if (i === 1) { L.cover = false; L.x = 0; L.y = 0; L.r = 0; L.s = fitS(L); } else { L.x = 0; L.y = 0; if (L.cover) L.s = coverS(L) * L.cm; } updOv(); }));
+    pc.append(chips(['Remplir le cadre', 'Contenir', 'Centrer'], -1, i => { if (i === 0) { L.x = 0; L.y = 0; L.r = quarter(L) * HP; L.cover = true; L.cm = 1; L.s = coverS(L); } else if (i === 1) { L.cover = false; L.x = 0; L.y = 0; L.r = quarter(L) * HP; L.s = fitS(L); } else { L.x = 0; L.y = 0; if (L.cover) L.s = coverS(L) * L.cm; } updOv(); }));
     pc.append(slider('Taille', 10, 300, Math.round(L.s * 100), pct, x => { L.s = x / 100; L.cover = false; updOv(); }));
   } else if (panel === 'couleur' && L) {
     const a = L.adj;
@@ -1124,6 +1159,15 @@ function drawPanel(area) {
       pc.append(slider('Axe', 10, 90, Math.round((L.pliAx ?? .5) * 100), pct, x => L.pliAx = x / 100), slider('Couture', 0, 100, Math.round((L.pliSeam ?? .3) * 100), pct, x => L.pliSeam = x / 100));
     }
     const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Le calque se replie sur lui-même le long d\'un axe, comme une feuille ou un coffrage. Couture : de la jointure nette au fondu.'; pc.append(n);
+  } else if (panel === 'tourner') {
+    pc.append(chips(['Droit', 'Libre'], STR ? 0 : 1, i => { setStraight(i === 0); if (STR) straighten(L); audience('sens', { mode: STR ? 'droit' : 'libre' }); drawArea(); }));
+    if (L) {
+      pc.append(acts(['Redresser', 'Quart de tour à gauche', 'Quart de tour à droite'], i => { if (i === 0) straighten(L); else turnQuarter(L, i === 1 ? 1 : -1); drawArea(); }));
+      if (!STR) { let d = Math.round(L.r * 180 / Math.PI) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; pc.append(slider('Angle', -180, 180, -d || 0, x => x + '°', x => { L.r = -x * Math.PI / 180; if (L.cover) L.s = coverS(L) * L.cm; updOv(); })); }
+    } else pc.append(acts(['Tout redresser'], () => { straighten(null); }));
+    const n = document.createElement('p'); n.className = 'note';
+    n.textContent = STR ? 'Droit : images et vidéos restent droites, au pincement comme dans la composition abstraite.' + (L ? ' Une vidéo filmée couchée ? Un quart de tour, et elle le garde partout.' : ' Pour tourner une image, touche-la, puis « Tourner ».') : 'Libre : tourne avec deux doigts' + (L ? ' ou avec Angle' : '') + ' ; l\'image s\'accroche quand elle est presque droite. La composition abstraite peut pencher les images.';
+    pc.append(n);
   } else if (panel === 'compos') {
     const f = document.createElement('div'); f.className = 'fav';
     f.innerHTML = '<input type="text" maxlength="32" placeholder="Nom de la compo" aria-label="Nom de la compo"><button aria-label="Enregistrer en image ou en vidéo">Enregistrer</button>';
@@ -1298,6 +1342,8 @@ async function importFiles(files) {
 
 /* ───────── gestes ───────── */
 const pts = new Map(); let G = null;
+/* en Libre, l'image s'accroche quand elle est presque droite */
+const snapR = a => { const q = Math.round(a / HP) * HP; return Math.abs(a - q) < .07 ? q : a; };
 function rel(e) { const r = frame.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
 frame.addEventListener('pointerdown', e => {
   if (e.target.closest('.hd')) return;
@@ -1329,7 +1375,7 @@ frame.addEventListener('pointermove', e => {
     const [a, b] = [...pts.values()]; const d = Math.hypot(b[0] - a[0], b[1] - a[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]); const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const L = selL();
     if (sel === 'light') S.light.size = clamp(G.s0 * d / G.d0, .12, 1.6);
-    else if (L) { L.s = clamp(G.s0 * d / G.d0, .05, 6); L.r = G.r0 - (an - G.a0); L.x = G.x0 + (m[0] - G.m0[0]) / FW * aspect(); L.y = G.y0 - (m[1] - G.m0[1]) / FH; L.cover = false; }
+    else if (L) { L.s = clamp(G.s0 * d / G.d0, .05, 6); L.r = STR ? G.r0 : snapR(G.r0 - (an - G.a0)); L.x = G.x0 + (m[0] - G.m0[0]) / FW * aspect(); L.y = G.y0 - (m[1] - G.m0[1]) / FH; L.cover = false; }
     updOv();
   }
 });
@@ -1347,13 +1393,13 @@ function endPt(e) {
       const ci = hits.findIndex(l => l.id === sel); if (ci >= 0) nx = ci + 1 < hits.length ? hits[ci + 1].id : null;
       select(nx);
     }
-  } else if (G && G.moved) commit();
+  } else if (G && G.moved) { commit(); if (panel === 'tourner') drawArea(); }
   G = null;
 }
 frame.addEventListener('pointerup', endPt); frame.addEventListener('pointercancel', endPt);
 { const h = $('#hScale'); let g = null;
   h.addEventListener('pointerdown', e => { e.stopPropagation(); const L = selL(); if (!L) return; h.setPointerCapture(e.pointerId); const [cx, cy] = toCss(L.x, L.y); const [x, y] = rel(e); g = { cx, cy, v0: Math.hypot(x - cx, y - cy) || 1, a0: Math.atan2(y - cy, x - cx), s0: L.s, r0: L.r }; });
-  h.addEventListener('pointermove', e => { if (!g) return; const L = selL(); if (!L) return; const [x, y] = rel(e); L.s = clamp(g.s0 * Math.hypot(x - g.cx, y - g.cy) / g.v0, .05, 6); L.r = g.r0 - (Math.atan2(y - g.cy, x - g.cx) - g.a0); L.cover = false; updOv(); });
+  h.addEventListener('pointermove', e => { if (!g) return; const L = selL(); if (!L) return; const [x, y] = rel(e); L.s = clamp(g.s0 * Math.hypot(x - g.cx, y - g.cy) / g.v0, .05, 6); L.r = STR ? g.r0 : snapR(g.r0 - (Math.atan2(y - g.cy, x - g.cx) - g.a0)); L.cover = false; updOv(); });
   const up = () => { if (g) { g = null; commit(); } }; h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); }
 
 function toCanvasN(e, L) {
@@ -1420,19 +1466,19 @@ function abstractComp(quiet) {
   order.sort(() => Math.random() - .5);
   const keep = new Map(S.layers.map(l => [l.mid, l])), draws = S.layers.filter(l => kindOf(l) === 'draw');
   /* ce qui a été posé à la main sur un média (pli, mouvement) le suit dans chaque tirage, même s'il a manqué un tirage */
-  const hand = new Map(); for (const l of [...(absBase ? JSON.parse(absBase).layers : []), ...S.layers]) { const h = hand.get(l.mid) || {}; if (l.pli && !l.pliAuto) h.pli = l; if (l.fx && !l.fxAuto) h.fx = l; hand.set(l.mid, h); }
+  const hand = new Map(), turn = mid => (media.get(mid)?.turn || 0) * HP; for (const l of [...(absBase ? JSON.parse(absBase).layers : []), ...S.layers]) { const h = hand.get(l.mid) || {}; if (l.pli && !l.pliAuto) h.pli = l; if (l.fx && !l.fxAuto) h.fx = l; hand.set(l.mid, h); }
   const layers = [];
   for (let k = 0; k < n; k++) {
     const mid = order[k]; const old = keep.get(mid);
     const base = k === 0;
     const L = newLayer(mid, {
       id: old && !layers.some(l => l.id === old.id) ? old.id : 'l' + nid++,
-      r: Math.random() < .2 ? R(-.12, .12) : 0, flip: Math.random() < .3, crop: 'orig', cm: base ? R(1, 1.25) : R(1, 1.7),
+      r: turn(mid) + (!STR && Math.random() < .2 ? R(-.12, .12) : 0), flip: Math.random() < .3, crop: 'orig', cm: base ? R(1, 1.25) : R(1, 1.7),
       x: R(-.08, .08), y: R(-.08, .08),
       mode: base ? 0 : wpick([[5, 3], [2, 2], [8, 2.2], [9, 2], [4, 1.2], [1, 1], [16, 1.2], [17, .7], [10, 1], [12, .35], [13, .25], [11, .4], [14, .15], [15, .15]]),
       op: base ? 1 : R(.45, 1),
       mask: base ? 0 : wpick([[0, 2.2], [6, 2], [5, 2], [3, 1], [4, 1], [7, .35], [9, 1], [10, .8], [2, .6], [1, .9], ...(media.get(mid)?.kind === 'vid' ? [[11, 1.1]] : [])]),
-      msoft: R(.45, .95), mang: Math.random() < .5 ? 0 : pick([Math.PI / 2, R(0, Math.PI)]), minv: Math.random() < .2,
+      msoft: R(.45, .95), mang: Math.random() < .5 ? 0 : STR ? HP : pick([HP, R(0, Math.PI)]), minv: Math.random() < .2,
       ...(hand.get(mid)?.fx ? (f => ({ fx: f.fx, fxAng: f.fxAng, fxAmp: f.fxAmp, fxN: f.fxN, fxDecay: f.fxDecay, fxRate: f.fxRate, fxAnim: f.fxAnim, fxDark: f.fxDark }))(hand.get(mid).fx) : !base && Math.random() < .22 ? { fxAuto: true, fxDark: autoDark({ mid }), fx: wpick([[2, .45], [1, .35], [3, .2]]), fxAng: pick([0, Math.PI / 2, Math.PI, R(0, Math.PI * 2)]), fxAmp: R(.06, .2), fxN: Math.round(R(3, 6)), fxDecay: R(.55, .82), fxRate: R(.1, .3), fxAnim: R(.15, .6) } : {}),
       ...(hand.get(mid)?.pli ? (f => ({ pli: f.pli, pliAx: f.pliAx, pliSide: f.pliSide, pliSeam: f.pliSeam }))(hand.get(mid).pli) : Math.random() < .14 ? { pliAuto: true, pli: wpick([[1, 2], [2, 1]]), pliAx: R(.35, .65), pliSide: Math.random() < .5 ? 0 : 1, pliSeam: R(.08, .6) } : {}),
       adj: [R(-.12, .1), R(-.05, .25), R(-.5, 0), R(-.35, .45)], speed: old ? old.speed : 1, frozen: false, t0: old?.t0 ?? 0, t1: old?.t1 ?? null, fade: old?.fade ?? .5, loop: old ? old.loop !== false : true
@@ -1460,7 +1506,15 @@ let downloads = null, BATCH = null; try { window.claude?.use?.('downloads')?.the
 const okM = m => window.MediaRecorder && MediaRecorder.isTypeSupported(m);
 const vmime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(okM);
 const amime = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus'].find(okM);
-let blob = null, bname = '', burl = '';
+let blob = null, bname = '', burl = '', shareB = null;
+/* Partager : l'écran de partage du téléphone. Chrome accepte 10 fichiers et 50 Mo au plus en une fois ; les images partent en JPEG. */
+const asFile = (b, name) => new File([b], name, { type: b.type });
+const canShare = fs => { try { return fs.length > 0 && !!navigator.canShare?.({ files: fs.slice(0, 1) }); } catch { return false; } };
+const shareFits = fs => fs.length <= 10 && fs.reduce((n, f) => n + f.size, 0) <= 50 * 1024 * 1024;
+async function shareFiles(fs) {
+  if (!shareFits(fs)) { toast(fs.length > 1 ? 'Trop pour un seul partage' : 'Trop lourd à partager d\'ici'); return; }
+  try { await navigator.share({ files: fs }); audience('partage-direct', { fichiers: fs.length }, 0); } catch (e) { if (e?.name !== 'AbortError') toast('Le partage n\'a pas pu s\'ouvrir'); }
+}
 function openSheet(html) { $('#sheetIn').innerHTML = html; $('#sheet').classList.add('on'); }
 function closeSheet() { $('#sheet').classList.remove('on'); }
 $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
@@ -1471,8 +1525,7 @@ const PISTE = ['Piste', -1], durList = () => hasTime() ? [PISTE, ...DURS] : DURS
 const durCur = () => { const l = durList(); return l.find(d => d[0] === (vKey ?? (hasTime() ? 'Piste' : '8 s'))) || l[0]; };
 function exportMenu() {
   if (rec) return;
-  openSheet(`<h2>Exporter</h2><div class="btns"><button class="pri" id="eImg">Image 4K</button></div><p class="note">Vidéo : durée</p><div id="eDur"></div><p class="note">Lumière pendant la vidéo</p><div id="eLt"></div><div class="btns"><button id="eVid" ${vmime ? '' : 'disabled'}>Lancer la vidéo</button></div><p class="note">Pendant l'enregistrement, vous continuez à composer : chaque geste est filmé. « Libre » tourne jusqu'à ce que vous touchiez Arrêter. L'enregistrement part de l'endroit où vous en êtes${hasMediaTime() ? ', son compris' : ''}. « Piste » dure un tour complet de la ligne de temps.</p><div class="btns"><button id="eRep">Réparer une vidéo</button><button id="eNo">Fermer</button></div>`);
-  $('#eRep').onclick = repairVideo;
+  openSheet(`<h2>Exporter</h2><div class="btns"><button class="pri" id="eImg">Image 4K</button></div><p class="note">Vidéo : durée</p><div id="eDur"></div><p class="note">Lumière pendant la vidéo</p><div id="eLt"></div><div class="btns"><button id="eVid" ${vmime ? '' : 'disabled'}>Lancer la vidéo</button></div><p class="note">Pendant l'enregistrement, vous continuez à composer : chaque geste est filmé. « Libre » tourne jusqu'à ce que vous touchiez Arrêter. L'enregistrement part de l'endroit où vous en êtes${hasMediaTime() ? ', son compris' : ''}. « Piste » dure un tour complet de la ligne de temps.</p><div class="btns"><button id="eNo">Fermer</button></div>`);
   { const l = durList(); $('#eDur').append(chips(l.map(d => d[0]), l.indexOf(durCur()), i => vKey = l[i][0])); } $('#eLt').append(chips(LMODES, vLight, i => vLight = i));
   $('#eImg').onclick = exportImg; $('#eVid').onclick = exportVid; $('#eNo').onclick = closeSheet;
   if (PAGES) {
@@ -1496,7 +1549,8 @@ async function recSink(type) {
 }
 function showResult(kind, info) {
   if (burl) URL.revokeObjectURL(burl); burl = URL.createObjectURL(blob);
-  openSheet(`<h2>${kind === 'img' ? 'Image' : 'Vidéo'}</h2>${info ? `<p class="note">${info}</p>` : ''}${kind === 'img' ? `<img class="res" alt="Composition exportée" src="${burl}">` : `<video class="res" src="${burl}" autoplay loop muted playsinline controls></video>`}<div class="btns"><button id="eNo">Fermer</button><button class="pri" id="eSave">Enregistrer</button></div>`);
+  openSheet(`<h2>${kind === 'img' ? 'Image' : 'Vidéo'}</h2>${info ? `<p class="note">${info}</p>` : ''}${kind === 'img' ? `<img class="res" alt="Composition exportée" src="${burl}">` : `<video class="res" src="${burl}" autoplay loop muted playsinline controls></video>`}<div class="btns"><button id="eNo">Fermer</button><button id="eShare" hidden>Partager</button><button class="pri" id="eSave">Enregistrer</button></div>`);
+  const sf = shareB ? [asFile(shareB, bname.replace(/\.png$/, '.jpg'))] : []; if (canShare(sf)) { $('#eShare').hidden = false; $('#eShare').onclick = () => shareFiles(sf); if (!shareFits(sf)) { const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Plus de 50 Mo : trop lourd à partager d\'ici. Enregistre-la, puis partage-la depuis ta galerie.'; $('#eShare').hidden = true; $('#sheetIn .btns').before(n); } }
   $('#eNo').onclick = closeSheet; $('#eSave').onclick = save;
 }
 async function exportImg() {
@@ -1508,7 +1562,7 @@ async function exportImg() {
   try {
     cv.width = w; cv.height = h; updateVideos();
     renderAll(w, h, 'exp', null, 0, performance.now() / 1000, null);
-    blob = await new Promise(r => cv.toBlob(r, 'image/png')); bname = `atelier-ando-${Date.now()}.png`;
+    [blob, shareB] = await Promise.all([new Promise(r => cv.toBlob(r, 'image/png')), new Promise(r => cv.toBlob(r, 'image/jpeg', .94))]); bname = `atelier-ando-${Date.now()}.png`;
   } finally { dropPool('exp'); dropPool('expo'); cv.width = W; cv.height = H; paused = false; }
   if (BATCH) return blob;
   if (blob) { showResult('img'); audience('export-image', { format: S.ratio, calques: S.layers.length }, 0); } else { closeSheet(); toast('Export impossible'); }
@@ -1631,8 +1685,8 @@ async function stopRec() {
   dropPool('rec'); dropPool('reco'); dropPool('snap'); cv.width = W; cv.height = H; $('#exp').disabled = false;
   try { await wake?.release(); } catch {} wake = null;
   if (!BATCH) openSheet('<h2>Vidéo</h2><p class="note">Finalisation…</p>');
-  blob = await r.sink.end(); if (r.mime.includes('mp4')) { try { blob = await fixMp4(blob); } catch {} } bname = `atelier-ando-${Date.now()}.${r.mime.includes('mp4') ? 'mp4' : 'webm'}`;
-  if (BATCH) { r.done(blob); return; }
+  let done = await r.sink.end(); if (r.mime.includes('mp4')) { try { done = await fixMp4(done); } catch {} } blob = done; bname = `atelier-ando-${Date.now()}.${r.mime.includes('mp4') ? 'mp4' : 'webm'}`;
+  shareB = blob; if (BATCH) { r.done(blob); return; }
   audience('export-video', { duree_s: Math.round(r.el), format: S.ratio, son: !!r.audio }, 0); const mo = blob.size / 1e6; showResult('vid', `${fmtT(r.el)} · ${mo >= 1000 ? (mo / 1000).toFixed(1) + ' Go' : mo.toFixed(1) + ' Mo'}`);
 }
 $('#recStop').onclick = () => { if (BATCH) BATCH.stop = true; stopRec(); };
@@ -1643,19 +1697,6 @@ async function saveFile(b, name) {
   return true;
 }
 async function save() { if (await saveFile(blob, bname) && downloads) toast('Enregistré'); }
-/* une vidéo exportée avant la n°8.7 garde ses fragments : on lui écrit son index complet, sans réexporter */
-function repairVideo() {
-  const f = document.createElement('input'); f.type = 'file'; f.accept = 'video/*'; f.id = 'repF'; f.hidden = true; $('#sheetIn').append(f);
-  f.onchange = async () => {
-    const v = f.files[0]; if (!v) return;
-    openSheet('<h2>Réparer une vidéo</h2><p class="note">Lecture du fichier…</p>');
-    let b = null; try { b = await fixMp4(v); } catch {}
-    if (!b || b === v) { openSheet('<h2>Réparer une vidéo</h2><p class="note" id="repN"></p><div class="btns"><button class="pri" id="eNo">Fermer</button></div>'); $('#repN').textContent = b ? 'Rien à réparer : cette vidéo n\'a pas le défaut des 3 secondes.' : 'Cette vidéo ne peut pas être réparée ici.'; $('#eNo').onclick = closeSheet; return; }
-    blob = b.type ? b : new Blob([b], { type: 'video/mp4' }); bname = (v.name || 'video').replace(/\.[^.]*$/, '') + '-reparee.mp4'; audience('video-reparee', null, 0);
-    showResult('vid', 'Réparée. L\'original reste intact : enregistre cette copie.');
-  };
-  f.click();
-}
 $('#exp').onclick = exportMenu;
 $('#undo').onclick = undo;
 $('#pathB').onclick = () => { panel = panel === 'chemin' ? null : 'chemin'; drawArea(); };
@@ -1694,8 +1735,8 @@ function mediaEntries(mids) {
   for (const mid of mids) {
     const md = media.get(mid); if (!md) continue;
     if (md.kind === 'draw') out[mid] = { kind: 'draw', w: md.w, h: md.h };
-    else if (md.demo) out[mid] = { kind: 'img', demo: true, name: md.name };
-    else if (md.key) out[mid] = { kind: md.kind, key: md.key, name: md.name, clone: !!md.clone, vol: md.vol ?? 1 };
+    else if (md.demo) out[mid] = { kind: 'img', demo: true, name: md.name, turn: md.turn || 0 };
+    else if (md.key) out[mid] = { kind: md.kind, key: md.key, name: md.name, clone: !!md.clone, vol: md.vol ?? 1, turn: md.turn || 0 };
   }
   return out;
 }
@@ -1786,9 +1827,10 @@ async function loadCompo(r) {
           }
           if (e.kind !== 'img') { md.vol = e.vol ?? 1; attachAudio(md); }
         }
-        md.gone = false; taken.add(md.id); map.set(mid, md.id);
+        md.gone = false; md.turn = [1, 2, 3].includes(e.turn) ? e.turn : 0; taken.add(md.id); map.set(mid, md.id);
       } catch { miss++; }
     }
+    loadCompo.map = map;
     for (const u of urls.values()) if (!u.keep) URL.revokeObjectURL(u.url);
     const o = JSON.parse(r.js), fix = Ls => (Ls || []).filter(L => map.has(L.mid)).map(L => { L.mid = map.get(L.mid); return L; });
     o.layers = fix(o.layers); o.moments = (o.moments || []).map(M => { M.look.layers = fix(M.look.layers); return M; });
@@ -1830,28 +1872,33 @@ async function newCompo() {
 /* Une, plusieurs ou toutes, en image 4K ou en vidéo : chaque compo est ouverte à son tour, rendue, puis enregistrée dans les
    téléchargements. À la fin, la compo de départ revient là où elle en était. Rien n'est réécrit dans Compos pendant ce temps. */
 const BDUR = [PISTE, ...DURS.filter(d => d[1] && d[1] <= 900)];
-let bKind = 0, bDur = 1;
+const FDUR = [3, 5, 8, 15, 30];
+let bKind = 0, bDur = 1, bPer = 1;
 const compoT = r => { if (typeof r.t === 'number') return r.t; const m = /^Tenue (?:(\d+):)?(\d+):(\d+)$/.exec(r.name || ''); return m ? (+(m[1] || 0) * 60 + +m[2]) * 60 + +m[3] : 0; };
 function saveMenu() {
   if (rec || BATCH || opening) return;
   const pick = new Set(COMPOS.some(c => c.id === CUR.id) ? [CUR.id] : COMPOS.map(c => c.id));
-  openSheet('<h2>Enregistrer mes compos</h2><div class="favs cps pk"></div><div id="bAll"></div><div id="bKind"></div><div id="bDur"></div><p class="note" id="bNote"></p><div class="btns"><button id="eNo">Fermer</button><button class="pri" id="bGo"></button></div>');
+  openSheet('<h2>Enregistrer mes compos</h2><div class="favs cps pk"></div><div id="bAll"></div><div id="bKind"></div><div id="bDur"></div><div id="bPer"></div><p class="note" id="bNote"></p><div class="btns"><button id="eNo">Fermer</button><button class="pri" id="bGo"></button></div>');
   const box = $('#sheetIn .pk');
   const show = () => {
-    const n = pick.size, d = BDUR[bDur][1], vid = bKind === 1;
-    box.querySelectorAll('.ap').forEach(b => b.setAttribute('aria-pressed', pick.has(b.dataset.c)));
-    $('#bDur').hidden = !vid; $('#bGo').disabled = !n; $('#bGo').textContent = n ? 'Enregistrer ' + n + (vid ? ' vidéo' : ' image') + (n > 1 ? 's' : '') : 'Choisis une compo';
-    $('#bNote').textContent = (vid ? 'Chaque vidéo se filme en temps réel' + (d > 0 && n ? ' : environ ' + fmtT(n * (d + 2)) + ' en tout' : '') + '. Garde l\'app ouverte. ' : 'En 4K, au moment montré par la vignette. ') + (n > 1 ? 'Si le navigateur demande à télécharger plusieurs fichiers, accepte.' : '');
+    const n = pick.size, d = BDUR[bDur][1], k = vmime ? bKind : 0, order = [...pick], few = k === 2 && n < 2;
+    box.querySelectorAll('.ap').forEach(b => { const at = order.indexOf(b.dataset.c); b.setAttribute('aria-pressed', at >= 0); b.nextSibling.textContent = k === 2 && at >= 0 ? at + 1 : ''; });
+    $('#bDur').hidden = k !== 1; $('#bPer').hidden = k !== 2; $('#bGo').disabled = !n || few;
+    $('#bGo').textContent = !n || few ? (k === 2 ? 'Choisis deux compos' : 'Choisis une compo') : k === 2 ? 'Créer le film · ' + fmtT(n * FDUR[bPer]) : 'Enregistrer ' + n + (k ? ' vidéo' : ' image') + (n > 1 ? 's' : '');
+    const many = n > 1 ? 'Si le navigateur demande à télécharger plusieurs fichiers, accepte.' : '';
+    $('#bNote').textContent = k === 2 ? 'Les compos se suivent dans l\'ordre où tu les touches, avec un fondu. La même vidéo ou la musique continue d\'un plan à l\'autre. Le film se crée en temps réel : garde l\'app ouverte.'
+      : k === 1 ? 'Chaque vidéo se filme en temps réel' + (d > 0 && n ? ' : environ ' + fmtT(n * (d + 2)) + ' en tout' : '') + '. Garde l\'app ouverte. ' + many : 'En 4K, au moment montré par la vignette. ' + many;
   };
   for (const c of COMPOS) {
     const w = document.createElement('div'), b = document.createElement('button'), em = document.createElement('em'); w.className = 'fv'; b.className = 'ap'; b.dataset.c = c.id; b.setAttribute('aria-label', 'Choisir ' + c.name);
     if (typeof c.th === 'string' && c.th.startsWith('data:image/jpeg;base64,')) { const im = document.createElement('img'); im.alt = ''; im.src = c.th; b.append(im); } else b.append(document.createElement('span'));
-    em.textContent = c.name; b.append(em); b.onclick = () => { if (!pick.delete(c.id)) pick.add(c.id); show(); }; w.append(b); box.append(w);
+    em.textContent = c.name; b.append(em); b.onclick = () => { if (!pick.delete(c.id)) pick.add(c.id); show(); }; const nb = document.createElement('i'); nb.className = 'nb'; w.append(b, nb); box.append(w);
   }
-  $('#bAll').append(acts(['Toutes', 'Aucune'], i => { pick.clear(); if (i === 0) COMPOS.forEach(c => pick.add(c.id)); show(); }));
-  $('#bKind').append(chips(vmime ? ['Image 4K', 'Vidéo'] : ['Image 4K'], vmime ? bKind : 0, i => { bKind = i; show(); }));
+  $('#bAll').append(acts(['Toutes', 'Aucune'], i => { pick.clear(); if (i === 0) [...COMPOS].sort((a, b) => (a.at || 0) - (b.at || 0)).forEach(c => pick.add(c.id)); show(); }));
+  $('#bKind').append(chips(vmime ? ['Images 4K', 'Vidéos', 'Un seul film'] : ['Images 4K'], vmime ? bKind : 0, i => { bKind = i; show(); }));
+  $('#bPer').append(chips(FDUR.map(d => d + ' s par compo'), bPer, i => { bPer = i; show(); }, true));
   $('#bDur').append(chips(BDUR.map(d => d[0]), bDur, i => { bDur = i; show(); }));
-  $('#eNo').onclick = closeSheet; $('#bGo').onclick = () => { closeSheet(); saveCompos(COMPOS.filter(c => pick.has(c.id)).map(c => c.id), bKind === 1 && !!vmime, BDUR[bDur][1]); };
+  $('#eNo').onclick = closeSheet; $('#bGo').onclick = () => { closeSheet(); const k = vmime ? bKind : 0; saveCompos([...pick], k, k === 2 ? FDUR[bPer] : BDUR[bDur][1]); };
   show();
 }
 /* place la compo ouverte à l'instant t, vidéos prêtes à l'image ; l'élan laisse les traînées et la silhouette se former */
@@ -1862,14 +1909,53 @@ async function cueCompo(t, lead) {
   if (hasTime() && lead && t > 0) { TL.playing = true; syncMedia(true); for (let i = 0; i < 80 && TL.T < t && TL.T >= t - lead - .5; i++) await nap(50); TL.playing = false; TL.T = t; syncMedia(true); await ready(); }
   await nap(150);
 }
-async function saveCompos(ids, vid, dur) {
+/* réunit plusieurs compos en une seule : médias partagés une fois, chaque compo devient un plan. Une vidéo qui revient dans le plan
+   suivant garde sa position (L.t0 est recalculé pour ça) ; sinon elle part du moment montré par sa vignette. */
+function filmOf(rs, per) {
+  const mediaAll = {}, byKey = new Map(), segs = []; let mus = null, prev = new Map(), n = 0;
+  rs.forEach((r, i) => {
+    const o = JSON.parse(r.js), map = new Map(), seen = new Map(), c = compoT(r), t = segs.length * per, now = new Map(), vol = {};
+    for (const [mid, e] of Object.entries(r.media || {})) {
+      let k = null; if (e.kind !== 'draw') { const b = [e.kind, e.key || e.name, !!e.clone].join('|'), q = seen.get(b) || 0; seen.set(b, q + 1); k = b + '|' + q; }
+      let id = k && byKey.get(k); if (!id) { id = 'f' + n++; mediaAll[id] = { ...e }; if (k) byKey.set(k, id); } map.set(mid, id); vol[id] = e.vol ?? 1;
+    }
+    const at = L => !((L.t0 || 0) > c || (L.t1 != null && L.t1 <= c)), all = (o.layers || []).filter(L => map.has(L.mid)), Ls = all.some(at) ? all.filter(at) : all;
+    for (const L of Ls) {
+      const t0 = L.t0 || 0, sp = L.speed || 1; L.id = 'l' + (900 + n++); L.mid = map.get(L.mid); L.t1 = null;
+      const p = prev.get(L.mid); if (!now.has(L.mid)) now.set(L.mid, { off: p ? t - (t - p.off) * p.sp / sp : t - Math.max(0, c - t0), sp }); L.t0 = now.get(L.mid).off;
+    }
+    if (!Ls.length) return;
+    if (!mus && r.mus && map.has(r.mus.mid)) mus = { mid: map.get(r.mus.mid), t0: 0 };
+    prev = now; segs.push({ id: 'h' + (900 + n++), t: segs.length * per, d: per, vol, look: { layers: Ls, light: Object.assign({ am: 0 }, o.light) }, ratio: o.ratio, rhythm: o.rhythm });
+  });
+  if (!segs.length) return null;
+  const st = { ratio: segs[0].ratio, layers: JSON.parse(JSON.stringify(segs[0].look.layers)), light: segs[0].look.light, len: segs.length * per, rhythm: { k: segs[0].rhythm?.k ?? 1, every: 0 }, moments: segs.map(({ id, t, d, vol, look }) => ({ id, t, d, vol, look })) };
+  return { id: null, name: '', js: JSON.stringify(st), mus, media: mediaAll };
+}
+async function shootFilm(ids, per) {
+  const rs = []; for (const id of ids) { const r = await DB.get('compos', id); if (r && JSON.parse(r.js).layers?.length) rs.push(r); }
+  const f = filmOf(rs, per); if (!f || rs.length < 2) throw new Error('film');
+  await loadCompo(f); const ids2 = loadCompo.map;
+  for (const M of S.moments) {
+    const v = {}; for (const [k, x] of Object.entries(M.vol || {})) if (ids2.get(k)) v[ids2.get(k)] = x; M.vol = v;
+    for (const L of M.look.layers) { if (kindOf(L) === 'draw') renderDraw(L); if (L.cover) L.s = coverS(L) * L.cm; }
+  }
+  FILM = { per, len: S.moments.length * per, segs: S.moments.map(M => ({ t: M.t, layers: M.look.layers, vol: M.vol })), cur: null };
+  TL.playing = false; TL.T = 0; momCur = null; syncMedia(true);
+  for (let i = 0; i < 60 && FILM.segs[0].layers.some(L => { const m = media.get(L.mid); return m?.kind === 'vid' && (m.el.seeking || m.el.readyState < 2); }); i++) await new Promise(x => setTimeout(x, 50));
+  if (BATCH.stop) return null; fade = 0; TL.T = 0;
+  const b = await exportVid({ dur: FILM.len }); return BATCH.stop ? null : b;
+}
+async function saveCompos(ids, kind, dur) {
   if (!ids.length || rec || BATCH || opening) return;
+  const vid = kind > 0, film = kind === 2, files = []; let made = null;
   await saveNow();
   const back = { id: CUR.id, name: CUR.name, parent: CUR.parent, js: stateJS(), mus: compoMus(), media: mediaEntries(midsOf(S, MUS)) }, T0 = TL.T, play0 = TL.playing, vol0 = master ? master.gain.value : 1, names = new Set();
   const job = BATCH = { t0: Date.now(), stop: false, label: '' }; let ok = 0, ko = 0, lock = null;
   $('#veil').classList.add('on'); $('#recbar').classList.add('on'); try { if (!vid) lock = await navigator.wakeLock?.request('screen'); } catch {}
   try {
-    for (let i = 0; i < ids.length && !job.stop; i++) {
+    if (film) { job.label = 'Film'; $('#rect').textContent = 'Préparation du film…'; try { made = await shootFilm(ids, dur); } catch { ko++; } }
+    for (let i = 0; !film && i < ids.length && !job.stop; i++) {
       job.label = (i + 1) + ' / ' + ids.length; $('#rect').textContent = (vid ? 'Vidéo ' : 'Image ') + job.label;
       try {
         const r = await DB.get('compos', ids[i]); if (!r) throw new Error('compo');
@@ -1880,18 +1966,25 @@ async function saveCompos(ids, vid, dur) {
         const b = await (vid ? exportVid({ dur }) : exportImg()); if (job.stop) break; if (!b || !b.size) throw new Error('export');
         const base = 'atelier-ando-' + ((r.name || 'compo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'compo'); let nm = base; for (let k = 2; names.has(nm); k++) nm = base + '-' + k; names.add(nm);
         if (!await saveFile(b, nm + (vid ? (b.type.includes('mp4') ? '.mp4' : '.webm') : '.png'))) break;
+        files.push(asFile(shareB || b, nm + (vid ? (b.type.includes('mp4') ? '.mp4' : '.webm') : '.jpg')));
         ok++; await new Promise(x => setTimeout(x, 400));
       } catch { ko++; }
     }
   } finally {
-    try { if (CUR.id !== back.id || stateJS() !== back.js) await loadCompo(back); } catch { toast('Rouvre ta compo depuis Compos'); }
+    FILM = null; fade = 0;
+    try { if (film || CUR.id !== back.id || stateJS() !== back.js) await loadCompo(back); } catch { toast('Rouvre ta compo depuis Compos'); }
     TL.T = T0; TL.playing = play0; syncMedia(true); if (master) master.gain.value = vol0; document.querySelectorAll('[data-play]').forEach(b => b.innerHTML = playIcon());
     BATCH = null; $('#veil').classList.remove('on'); $('#recbar').classList.remove('on'); try { await lock?.release(); } catch {}
   }
+  if (made) {
+    blob = shareB = made; bname = 'atelier-ando-film-' + Date.now() + (made.type.includes('mp4') ? '.mp4' : '.webm'); audience('film', { compos: ids.length, duree_s: ids.length * dur }, 0);
+    showResult('vid', 'Ton film : ' + ids.length + ' compos · ' + fmtT(ids.length * dur) + ' · ' + (made.size / 1e6).toFixed(1).replace('.', ',') + ' Mo'); return;
+  }
   const what = vid ? 'vidéo' : 'image', pl = n => n > 1 ? 's' : '';
   if (ok) audience('compos-enregistrees', { genre: what, nombre: ok }, 0);
-  openSheet('<h2>Enregistrer mes compos</h2><p class="note" id="bEnd"></p><div class="btns"><button class="pri" id="eNo">Fermer</button></div>');
-  $('#bEnd').textContent = (ok ? ok + ' ' + what + pl(ok) + ' dans tes téléchargements.' : 'Rien n\'a été enregistré.') + (ko ? ' ' + ko + ' compo' + pl(ko) + ' n\'' + (ko > 1 ? 'ont' : 'a') + ' pas pu être rendue' + pl(ko) + '.' : '') + (job.stop ? ' Arrêté à ta demande.' : '');
+  openSheet('<h2>Enregistrer mes compos</h2><p class="note" id="bEnd"></p><div class="btns"><button id="eShare" hidden>Partager</button><button class="pri" id="eNo">Fermer</button></div>');
+  const share = canShare(files), fits = shareFits(files); if (share && fits) { $('#eShare').hidden = false; $('#eShare').onclick = () => shareFiles(files); }
+  $('#bEnd').textContent = film ? (job.stop ? 'Film arrêté à ta demande.' : 'Le film n\'a pas pu être créé.') : (ok ? ok + ' ' + what + pl(ok) + ' dans tes téléchargements.' : 'Rien n\'a été enregistré.') + (ko ? ' ' + ko + ' compo' + pl(ko) + ' n\'' + (ko > 1 ? 'ont' : 'a') + ' pas pu être rendue' + pl(ko) + '.' : '') + (job.stop ? ' Arrêté à ta demande.' : '') + (share && !fits ? ' Pour les partager en une fois, choisis-en moins : 10 fichiers et 50 Mo au plus.' : '');
   $('#eNo').onclick = closeSheet;
 }
 function askDelete(c) {
@@ -1963,13 +2056,14 @@ let tt0; function toast(m) { const t = $('#toast'); t.textContent = m; t.classLi
 function hideHint() { $('#hint').classList.remove('on'); }
 
 /* ───────── départ ───────── */
-const NEWS_V = 'n8.8';
+const NEWS_V = 'n8.9';
 function showNews() {
   /* à l'ouverture, seulement l'indispensable : installer, ce qui est nouveau, et que rien ne se perd */
   const items = [
     ...(PAGES && !standalone() ? [['Installer l\'app', 'Sur ton écran d\'accueil, en plein écran, même hors connexion.', () => { closeSheet(); installApp(); }]] : []),
+    ['Droit', 'Images et vidéos restent droites. Pour les tourner, touche-en une, puis « Tourner ».', () => { closeSheet(); select(null); openPanel('tourner'); }],
     ['Pli et Amorce', 'Pli replie un calque sur lui-même. Amorce donne le grain et la lueur d\'une pellicule (outil « Matière »). La composition abstraite peut tout tirer.', () => { closeSheet(); const L = S.layers.find(l => kindOf(l) !== 'draw'); if (L) { select(L.id); openPanel('pli'); } else { select(null); openPanel('matiere'); } }],
-    ['Compos', 'Tes compositions restent dans l\'app. Enregistre-les en image ou en vidéo : une, plusieurs ou toutes.', () => { closeSheet(); select(null); openPanel('compos'); }],
+    ['Compos', 'Tes compositions restent dans l\'app. Enregistre-les en images, en vidéos, ou enchaîne-les dans un seul film.', () => { closeSheet(); select(null); openPanel('compos'); }],
     ['Confidentialité', 'Tes images, vidéos et sons ne quittent jamais ton téléphone.' + (audOn ? ' Seule une mesure d\'audience anonyme compte les visites.' : ''), null]
   ];
   openSheet('<h2>Nouveautés</h2><div class="news"></div><div class="btns"><button class="pri" id="eNo">C\'est noté</button></div>');
@@ -2031,7 +2125,7 @@ async function start() {
   if (seen !== NEWS_V && !q.has('partage') && !seuilTexte) setTimeout(showNews, porte ? 5600 : 700);
   requestAnimationFrame(loop);
 }
-window.__a = { S, media, get sel() { return sel; }, select, abstractComp, openPanel, closePanel, undo, commit, hist, get hpos() { return hpos; }, compose, finish, pool, exportImg, layout, get blob() { return blob; }, RY, get FAV() { return FAV; }, applyFav, showNews, get rec() { return rec; }, stopRec, TL, get MUS() { return MUS; }, get ac() { return ac; }, tlDur, lw, addPastel, BR, renderDraw, syncMedia, get momCur() { return momCur; }, get absBase() { return absBase; }, exportVid, fixMp4, get CUR() { return CUR; }, get COMPOS() { return COMPOS; }, get dbOk() { return dbOk; }, saveNow, openCompo, newCompo, saveCompos, saveMenu, get BATCH() { return BATCH; }, deleteCompo, importFiles, listCompos };
+window.__a = { S, media, get sel() { return sel; }, select, abstractComp, openPanel, closePanel, undo, commit, hist, get hpos() { return hpos; }, compose, finish, pool, exportImg, layout, get blob() { return blob; }, RY, get FAV() { return FAV; }, applyFav, showNews, get rec() { return rec; }, stopRec, TL, get MUS() { return MUS; }, get ac() { return ac; }, tlDur, lw, addPastel, BR, renderDraw, syncMedia, get momCur() { return momCur; }, get absBase() { return absBase; }, exportVid, fixMp4, get CUR() { return CUR; }, get COMPOS() { return COMPOS; }, get dbOk() { return dbOk; }, saveNow, openCompo, newCompo, saveCompos, saveMenu, get FILM() { return FILM; }, straighten, turnQuarter, coverS, get STR() { return STR; }, setStraight, get BATCH() { return BATCH; }, deleteCompo, importFiles, listCompos };
 start();
 })();
 </script>
